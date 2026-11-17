@@ -2,6 +2,7 @@
 
 from importlib.metadata import PackageNotFoundError, version
 
+from .actions import flag_messages, move_messages, open_message
 from .emlx import find_emlx, load_eml, read_emlx, save_attachments
 from .store import Account, Mailbox, MailError, MailStore, Message
 
@@ -17,7 +18,10 @@ __all__ = [
     "Mailbox",
     "Message",
     "find_emlx",
+    "flag_messages",
     "load_eml",
+    "move_messages",
+    "open_message",
     "read_emlx",
     "save_attachments",
 ]

@@ -102,7 +102,7 @@ Disk Access.
 - `mailboxes.url` is `<scheme>://<account-uuid>/<percent-encoded path>`;
   schemes are `ews`, `imap`, `local`.
 - **Dates are Unix seconds.**
-- **Flag colours**: `(flags >> 35) & 7` is AppleScript's `flag index`: 0-6
+- **Flag colours**: `(flags >> 39) & 7` is AppleScript's `flag index`: 0-6
   is red, orange, yellow, green, blue, purple, gray. It only means something
   when `flagged` is 1. The `flag_color` column does not track it: it stayed
   1 while the index was set to each of 0-6.

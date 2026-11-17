@@ -1,22 +1,15 @@
 """The console scripts, run against the fake store."""
 
-import functools
 import io
 import json
 
 import pytest
 
-from mail_tools import MailStore, cli
+from mail_tools import cli
 
 from .conftest import ATTACHMENT_BYTES, FULL_EML, FULL_ID, PARTIAL_ID
 
-
-@pytest.fixture(autouse=True)
-def fake_store(monkeypatch, mail_dir, accounts_db):
-    monkeypatch.setattr(
-        cli, "MailStore", functools.partial(MailStore, mail_dir, accounts_db)
-    )
-    monkeypatch.delenv(cli.ACCOUNT_ENV, raising=False)
+pytestmark = pytest.mark.usefixtures("cli_store")
 
 
 def test_mail_ls_pipes_into_mail_fetch(tmp_path, capsys, monkeypatch):

@@ -1,4 +1,5 @@
-"""Console scripts: mail-folders, mail-ls, mail-fetch."""
+"""Console scripts: mail-folders, mail-ls, mail-fetch, mail-mv, mail-flag,
+mail-open."""
 
 from __future__ import annotations
 
@@ -14,8 +15,9 @@ from pathlib import Path
 from typing import TextIO
 
 from . import __version__
+from .actions import flag_messages, move_messages, open_message
 from .emlx import load_eml, save_attachments
-from .store import SORTS, MailError, MailStore
+from .store import FLAG_COLORS, SORTS, MailError, MailStore, Message
 
 ACCOUNT_ENV = "MAIL_TOOLS_ACCOUNT"
 DEFAULT_ACCOUNT = "Exchange"
@@ -105,13 +107,7 @@ def mail_fetch(argv: list[str] | None = None) -> int:
         "Write Apple Mail messages as .eml files named <ID>.eml and print each"
         " path written."
     )
-    parser.add_argument(
-        "ids",
-        nargs="+",
-        metavar="ID",
-        help="row ID (column 1 of mail-ls) or RFC Message-ID; '-' reads IDs"
-        " from stdin, taking the first column of each line",
-    )
+    add_ids_argument(parser)
     parser.add_argument(
         "-o",
         "--output-dir",
@@ -125,6 +121,52 @@ def mail_fetch(argv: list[str] | None = None) -> int:
         help="also extract attachments into <output-dir>/<ID>/",
     )
     return run(parser, argv, fetch_messages)
+
+
+def mail_mv(argv: list[str] | None = None) -> int:
+    """Move messages to another mailbox, after showing what will move."""
+    parser = make_parser(
+        "Move Apple Mail messages to another mailbox. Shows the messages and"
+        " asks before moving. A moved message gets a new ID; its Message-ID"
+        " does not change."
+    )
+    parser.add_argument(
+        "-t",
+        "--target",
+        required=True,
+        metavar="MAILBOX",
+        help="full path of the mailbox to move into",
+    )
+    parser.add_argument(
+        "-y", "--yes", action="store_true", help="move without asking first"
+    )
+    add_write_arguments(parser)
+    return run(parser, argv, move)
+
+
+def mail_flag(argv: list[str] | None = None) -> int:
+    """Flag messages, or change their flag colour or read status."""
+    parser = make_parser(
+        "Flag Apple Mail messages. With no options, flags them red. --read and"
+        " --unread alone leave the flag as it is."
+    )
+    flag = parser.add_mutually_exclusive_group()
+    flag.add_argument("--color", choices=FLAG_COLORS, help="flag with this colour")
+    flag.add_argument("--clear", action="store_true", help="remove the flag")
+    read = parser.add_mutually_exclusive_group()
+    read.add_argument("--read", action="store_true", default=None, help="mark as read")
+    read.add_argument(
+        "--unread", dest="read", action="store_false", help="mark as unread"
+    )
+    add_write_arguments(parser)
+    return run(parser, argv, flag_command)
+
+
+def mail_open(argv: list[str] | None = None) -> int:
+    """Show messages in Mail."""
+    parser = make_parser("Open messages in Apple Mail.")
+    add_ids_argument(parser)
+    return run(parser, argv, open_messages)
 
 
 # Commands
@@ -160,20 +202,68 @@ def list_messages(store: MailStore, args: Namespace) -> int:
 
 
 def fetch_messages(store: MailStore, args: Namespace) -> int:
-    status = 0
+    messages, status = resolve_each(store, args)
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    for identifier in expand_ids(args.ids):
+    for message in messages:
         try:
-            for message in store.resolve([identifier]):
-                eml = load_eml(store, message)
-                path = args.output_dir / f"{message.id}.eml"
-                path.write_bytes(eml)
-                print(path)
-                if args.attachments:
-                    parsed = email.message_from_bytes(eml)
-                    attachments_dir = args.output_dir / str(message.id)
-                    for saved in save_attachments(parsed, attachments_dir):
-                        print(saved)
+            eml = load_eml(store, message)
+            path = args.output_dir / f"{message.id}.eml"
+            path.write_bytes(eml)
+            print(path)
+            if args.attachments:
+                parsed = email.message_from_bytes(eml)
+                attachments_dir = args.output_dir / str(message.id)
+                for saved in save_attachments(parsed, attachments_dir):
+                    print(saved)
+        except MailError as error:
+            complain(args.prog, error)
+            status = 1
+    return status
+
+
+def move(store: MailStore, args: Namespace) -> int:
+    dest = store.mailbox(store.account(args.account), args.target)
+    messages, status = resolve_each(store, args)
+    for message in messages:
+        if message.mailbox == dest:
+            complain(args.prog, f"message {message.id} is already in {dest.path}")
+    messages = [message for message in messages if message.mailbox != dest]
+    if not messages:
+        return status
+    write_rows((m.as_dict() for m in messages), MESSAGE_COLUMNS, False, sys.stderr)
+    plural = "message" if len(messages) == 1 else "messages"
+    summary = f"{len(messages)} {plural} to {dest.path}"
+    if args.dry_run:
+        print(f"Would move {summary}", file=sys.stderr)
+        return status
+    if not confirmed(f"Move {summary}?", args):
+        print("Nothing moved", file=sys.stderr)
+        return 1
+    return report(args.prog, move_messages(messages, dest)) or status
+
+
+def flag_command(store: MailStore, args: Namespace) -> int:
+    messages, status = resolve_each(store, args)
+    only_read_status = args.read is not None and not (args.color or args.clear)
+    flag = None if args.clear or only_read_status else args.color or FLAG_COLORS[0]
+    if args.dry_run:
+        changes = [
+            "clear flag" if args.clear else f"flag {flag}" if flag else "",
+            "" if args.read is None else "mark read" if args.read else "mark unread",
+        ]
+        change = ", ".join(filter(None, changes))
+        for message in messages:
+            print(f"Would {change}: {message.id}\t{message.subject}", file=sys.stderr)
+        return status
+    failures = flag_messages(messages, flag=flag, clear=args.clear, read=args.read)
+    return report(args.prog, failures) or status
+
+
+def open_messages(store: MailStore, args: Namespace) -> int:
+    messages, status = resolve_each(store, args)
+    for message in messages:
+        try:
+            open_message(message)
         except MailError as error:
             complain(args.prog, error)
             status = 1
@@ -195,6 +285,28 @@ def add_account_argument(parser: ArgumentParser) -> None:
         "--account",
         default=os.environ.get(ACCOUNT_ENV, DEFAULT_ACCOUNT),
         help=f"account name or UUID (default: ${ACCOUNT_ENV}, else %(default)s)",
+    )
+
+
+def add_ids_argument(parser: ArgumentParser) -> None:
+    """Message IDs, plus the one account they must all belong to."""
+    add_account_argument(parser)
+    parser.add_argument(
+        "ids",
+        nargs="+",
+        metavar="ID",
+        help="row ID (column 1 of mail-ls) or RFC Message-ID; '-' reads IDs"
+        " from stdin, taking the first column of each line",
+    )
+
+
+def add_write_arguments(parser: ArgumentParser) -> None:
+    add_ids_argument(parser)
+    parser.add_argument(
+        "-n",
+        "--dry-run",
+        action="store_true",
+        help="show what would change without changing it",
     )
 
 
@@ -227,7 +339,44 @@ def run(
         return 1
 
 
-def complain(prog: str, error: Exception) -> None:
+def resolve_each(store: MailStore, args: Namespace) -> tuple[list[Message], int]:
+    """Look up args.ids one by one; report the unknown ones and carry on.
+
+    Only messages in args.account count, so a stray ID cannot reach into
+    another account.
+    """
+    account = store.account(args.account)
+    messages: list[Message] = []
+    status = 0
+    for identifier in expand_ids(args.ids):
+        try:
+            found = store.resolve([identifier])
+            mine = [message for message in found if message.mailbox.account == account]
+            if not mine:
+                raise MailError(f"No message {identifier} in account {account.name}")
+            messages += mine
+        except MailError as error:
+            complain(args.prog, error)
+            status = 1
+    return messages, status
+
+
+def confirmed(question: str, args: Namespace) -> bool:
+    """Ask on the terminal; without one, insist on an explicit --yes."""
+    if args.yes:
+        return True
+    if "-" in args.ids or not sys.stdin.isatty():
+        raise MailError("Cannot ask for confirmation here; pass --yes to proceed")
+    return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+
+
+def report(prog: str, failures: list[str]) -> int:
+    for failure in failures:
+        complain(prog, failure)
+    return 1 if failures else 0
+
+
+def complain(prog: str, error: Exception | str) -> None:
     print(f"{prog}: {error}", file=sys.stderr)
 
 

@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 # Mail's flag colours by index: AppleScript's `flag index`, stored in bits
-# 35-37 of messages.flags. (The flag_color column does not track it.)
+# 39-41 of messages.flags. (The flag_color column does not track it.)
 FLAG_COLORS = ("red", "orange", "yellow", "green", "blue", "purple", "gray")
 
 # Sort key -> (SQL expression, natural direction).
@@ -28,7 +28,7 @@ SORTS = {
 
 MESSAGE_SELECT = """
     SELECT m.ROWID, g.message_id_header, m.date_received, m.date_sent, m.read,
-           m.flagged, (m.flags >> 35) & 7, m.size, a.comment, a.address,
+           m.flagged, (m.flags >> 39) & 7, m.size, a.comment, a.address,
            m.subject_prefix, s.subject, m.mailbox
     FROM messages m
     JOIN subjects s ON s.ROWID = m.subject

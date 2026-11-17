@@ -1,12 +1,13 @@
 """Shared fixtures: a small fake Apple Mail store built in tmp_path."""
 
+import functools
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
-from mail_tools import MailStore
+from mail_tools import MailStore, actions, cli
 
 EWS = "11111111-AAAA-BBBB-CCCC-000000000001"
 GMAIL = "22222222-AAAA-BBBB-CCCC-000000000002"
@@ -42,6 +43,10 @@ MESSAGES = [
     (9, 2, "", "Personal note", "11-06T08:00", 4, 1, 0, None, 100, "note"),
     (10, 3, "", "Receipt", "11-07T08:00", 4, 1, 0, None, 200, "receipt"),
 ]
+
+# messages.flags as Mail stored it for a test message, by AppleScript flag
+# index (None: not flagged). Real values, so the bit offset is not circular.
+OBSERVED_FLAGS = {None: 0x20003FC81, 0: 0x20003FC91, 4: 0x2020003FC91}
 
 FULL_EML = b"""\
 From: Ada via RT <rt@example.org>
@@ -92,6 +97,28 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "integration" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture
+def cli_store(monkeypatch, mail_dir, accounts_db):
+    """Point the console scripts at the fake store."""
+    monkeypatch.setattr(
+        cli, "MailStore", functools.partial(MailStore, mail_dir, accounts_db)
+    )
+    monkeypatch.delenv(cli.ACCOUNT_ENV, raising=False)
+
+
+@pytest.fixture
+def scripts(monkeypatch):
+    """Capture AppleScript instead of running it; each reports no failures."""
+    captured = []
+
+    def fake_run(script):
+        captured.append(script)
+        return ""
+
+    monkeypatch.setattr(actions, "_run_osascript", fake_run)
+    return captured
 
 
 @pytest.fixture
@@ -183,7 +210,7 @@ def _build_envelope_index(path: Path) -> None:
                 read,
                 flagged,
                 size,
-                0x3FC81 | (flag_color or 0) << 35,
+                OBSERVED_FLAGS[flag_color],
             ),
         )
     db.commit()

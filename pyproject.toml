@@ -14,6 +14,9 @@ dependencies = []
 mail-folders = "mail_tools.cli:mail_folders"
 mail-ls = "mail_tools.cli:mail_ls"
 mail-fetch = "mail_tools.cli:mail_fetch"
+mail-mv = "mail_tools.cli:mail_mv"
+mail-flag = "mail_tools.cli:mail_flag"
+mail-open = "mail_tools.cli:mail_open"
 
 [dependency-groups]
 dev = [
