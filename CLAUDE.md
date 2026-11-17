@@ -96,14 +96,16 @@ Disk Access.
 - `messages`: `ROWID`, `sender` → `addresses`, `subject` → `subjects`,
   `subject_prefix` ("Re: "), `mailbox` → `mailboxes`, `global_message_id` →
   `message_global_data.ROWID`, `date_received`, `date_sent`, `read`,
-  `flagged`, `flag_color`, `deleted`, `size`.
+  `flagged`, `flags`, `deleted`, `size`.
 - `message_global_data.message_id_header` is the RFC `Message-ID`, normally
   with angle brackets. About a third of rows have none.
 - `mailboxes.url` is `<scheme>://<account-uuid>/<percent-encoded path>`;
   schemes are `ews`, `imap`, `local`.
 - **Dates are Unix seconds.**
-- **Flag colours**: `flag_color` 0-6 is red, orange, yellow, green, blue,
-  purple, gray, and only means something when `flagged` is 1.
+- **Flag colours**: `(flags >> 35) & 7` is AppleScript's `flag index`: 0-6
+  is red, orange, yellow, green, blue, purple, gray. It only means something
+  when `flagged` is 1. The `flag_color` column does not track it: it stayed
+  1 while the index was set to each of 0-6.
 - **Subjects sort without their prefix**: the full subject is
   `subject_prefix || subjects.subject`.
 - **Label mailboxes**: a mailbox with a non-null `source` is a Gmail-style

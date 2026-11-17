@@ -33,7 +33,7 @@ ADDRESSES = [
 ]
 
 # ROWID, sender, subject_prefix, subject, received (in 2026), mailbox, read,
-# flagged, flag_color, size, Message-ID (as <NAME@example.org>)
+# flagged, flag index, size, Message-ID (as <NAME@example.org>)
 MESSAGES = [
     (FULL_ID, 1, "", "Transfer request", "11-02T09:00", 1, 1, 0, None, 900, "full"),
     (6, 2, "Re: ", "Lunch", "11-03T12:30", 1, 0, 1, 4, 300, "lunch"),
@@ -157,7 +157,7 @@ def _build_envelope_index(path: Path) -> None:
             global_message_id INTEGER, sender INTEGER, subject_prefix TEXT,
             subject INTEGER, date_sent INTEGER, date_received INTEGER,
             mailbox INTEGER, read INTEGER, flagged INTEGER, deleted INTEGER,
-            size INTEGER, flag_color INTEGER);
+            size INTEGER, flags INTEGER);
         """
     )
     db.executemany("INSERT INTO mailboxes VALUES (?, ?, ?, ?, ?)", MAILBOXES)
@@ -183,7 +183,7 @@ def _build_envelope_index(path: Path) -> None:
                 read,
                 flagged,
                 size,
-                flag_color,
+                0x3FC81 | (flag_color or 0) << 35,
             ),
         )
     db.commit()
