@@ -211,6 +211,20 @@ The terminal needs Automation permission to control Mail.
   - Mail adds the signature and its usual Bcc-to-self; HTML lands inside a
     styled `<blockquote>` wrapper.
   - The body is read from a temporary file, not embedded in the script.
+- **Reply** (probed 2026-11-17): `reply m opening window yes`
+  returns an outgoing message with the recipients, `Re:` subject,
+  `In-Reply-To`/`References`, sender and Bcc-to-self all set, and the
+  window named after the subject.
+  - Saving differs from a new draft: `close window 1 saving yes` alone
+    discards a reply. `save r`, a pause, then `close window 1 saving yes`
+    leaves exactly one draft.
+  - Mail's quoted original is invisible to AppleScript (`content` reads
+    empty, 0 paragraphs), and any write to the body drops it: both
+    `set content` and `make new paragraph at before first paragraph`
+    save only the new text plus the signature. Left untouched, the saved
+    reply has signature, `On ... wrote:`, then the original.
+  - So the quote has to be built from the stored original and written
+    with the reply text.
 
 Write tools are not exercised by the test suite against real Mail. Test
 them by hand on messages the user has set aside for it; `PLAN.md` says

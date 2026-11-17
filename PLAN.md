@@ -17,6 +17,9 @@ Next:
 For testing the write tools, use only messages the user has set aside
 for it. Their row IDs change with every move.
 
+A reply made by hand in Mail is the reference for what `mail-reply`
+should produce (recipients, subject, threading headers, quoting).
+
 ## Read side
 
 - [x] `mail-folders`: nested mailbox paths with counts
@@ -45,13 +48,17 @@ for it. Their row IDs change with every move.
 - [x] `mail-draft`: create a draft from text or HTML, `--attach`; never
       sends
 - [x] `mail-mv -p/--print-ids`: print the new ID of each moved message
+- [x] Probe `reply m` (2026-11-17; findings in `CLAUDE.md`):
+      headers are right, saving needs `save` then close, and writing the
+      body drops Mail's quote
 - [ ] `mail-reply ID`: a reply draft as its own primitive, mirroring
-      rt-tools' `reply-ticket`. Needs AppleScript's `reply m` (untested) so
-      that Mail sets the recipients, subject and threading headers. Saves a
-      draft; never sends. Start by probing `reply m`: whether
-      `opening window` is needed, how to put text above the quoted
-      original, whether `close window 1 saving yes` saves it as it does for
-      `mail-draft`, and reply-all.
+      rt-tools' `reply-ticket`. Uses `reply m` so that Mail sets the
+      recipients, subject and threading headers, and writes the reply
+      text followed by a quote built from the stored original
+      (`On <date>, <sender> wrote:` and `>` lines). Saves a draft; never
+      sends. Still to check: where Mail puts the signature when the body
+      is written (probe 3 suggests after it, i.e. below the quote), and
+      reply-all, which needs a test message with Cc recipients.
 
 No send and no delete commands.
 
