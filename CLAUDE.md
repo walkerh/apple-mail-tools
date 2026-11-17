@@ -171,7 +171,8 @@ raw message or the attachments are needed. The format follows rt-tools'
   no usable plain part. An empty body renders as `*No text body*`.
 - **`**Attachments**`**: one bullet per named part with type and size.
   Inline images (mostly signature logos) are only counted.
-- Tidying: Outlook safelinks are unwrapped, SharePoint `xsdata`/`sdata`
+- Tidying: Proofpoint URL Defense links (v3, and the v2 links nested in
+  them) and Outlook safelinks are unwrapped, SharePoint `xsdata`/`sdata`
   tracking parameters and `[cid:...]` stubs are dropped, blank lines
   collapse. Spacing inside a line is kept, because pasted tables need it.
 - `--trim-quotes` cuts at the first earlier message (Outlook `From:`/`Sent:`

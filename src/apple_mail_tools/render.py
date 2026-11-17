@@ -7,8 +7,11 @@ Rendering is pure: it takes a Message and its RFC 822 bytes and returns text.
 
 from __future__ import annotations
 
+import base64
 import email
+import html
 import re
+import string
 from dataclasses import dataclass
 from email import policy
 from email.message import EmailMessage, MIMEPart
@@ -138,8 +141,26 @@ QUOTE_MARKERS = (
 )
 HEADER_BLOCK_LINE = re.compile(r"(Sent|Date|To|Subject):\s")
 SAFELINK = re.compile(
-    r"https://[\w.-]*safelinks\.protection\.outlook\.com/\?url=([^&\s>)]+)[^\s>)]*"
+    r"https://[\w.-]*safelinks\.protection\.outlook\.com/(?:[\w-]+/)*"
+    r"\?url=([^&\s>)]+)[^\s>)]*"
 )
+# Proofpoint URL Defense v3 replaces characters of the URL with "*" and
+# carries the originals, base64-encoded, after "__;". "**" and a length
+# character stands for a run of them.
+PROOFPOINT_V3 = re.compile(r"https://urldefense\.com/v3/__(\S+?)__;([\w-]*)!\S*?\$")
+PROOFPOINT_V3_TOKEN = re.compile(r"\*(\*.)?")
+PROOFPOINT_V3_RUN_LENGTHS = {
+    char: length
+    for length, char in enumerate(
+        string.ascii_uppercase + string.ascii_lowercase + string.digits + "-_",
+        start=2,
+    )
+}
+# v2 keeps the URL in its u= parameter, with "-" for "%" and "_" for "/".
+PROOFPOINT_V2 = re.compile(
+    r"https://urldefense\.proofpoint\.com/v2/url\?u=([^&\s>)]+)[^\s>)]*"
+)
+PROOFPOINT_V2_TRANSLATION = str.maketrans("-_", "%/")
 # SharePoint links end in long opaque xsdata/sdata tracking parameters.
 TRACKING_PARAMETER = re.compile(
     r"[?&]xsdata=[^&\s>)]*(?:&sdata=[^&\s>)]*)?(?=[\s>)]|$)", re.MULTILINE
@@ -267,18 +288,55 @@ def _part_text(part: MIMEPart) -> str:
 
 
 def _tidy(text: str) -> str:
-    """Drop Microsoft's link wrapping and image stubs; normalize whitespace.
+    """Drop link wrapping and image stubs; normalize whitespace.
 
     Lines lose trailing spaces and blank lines collapse to one. Spacing
     inside a line is kept, since pasted tables depend on it.
     """
-    text = SAFELINK.sub(lambda match: unquote(match.group(1)), text)
+    text = _unwrap_links(text)
     text = TRACKING_PARAMETER.sub("", text)
     text = INLINE_IMAGE.sub("", text)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = text.replace("\xa0", " ").replace("​", "")
     lines = [line.strip() for line in text.split("\n")]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def _unwrap_links(text: str) -> str:
+    """Restore URLs wrapped by Proofpoint and Outlook safelinks.
+
+    The layers nest in this order: Proofpoint v3 around a safelink around
+    Proofpoint v2.
+    """
+    text = PROOFPOINT_V3.sub(_decode_proofpoint_v3, text)
+    text = SAFELINK.sub(lambda match: unquote(match.group(1)), text)
+    return PROOFPOINT_V2.sub(_decode_proofpoint_v2, text)
+
+
+def _decode_proofpoint_v3(match: re.Match[str]) -> str:
+    """The URL inside a v3 link, or the link unchanged if it does not decode."""
+    url, encoded = match.groups()
+    try:
+        originals = base64.urlsafe_b64decode(encoded + "==").decode()
+    except (ValueError, UnicodeDecodeError):
+        return match.group(0)
+    pieces = []
+    used = position = 0
+    for token in PROOFPOINT_V3_TOKEN.finditer(url):
+        run = token.group(1)
+        length = PROOFPOINT_V3_RUN_LENGTHS.get(run[-1], 0) if run else 1
+        replacement = originals[used : used + length]
+        if not length or len(replacement) < length:
+            return match.group(0)
+        pieces += [url[position : token.start()], replacement]
+        used += length
+        position = token.end()
+    pieces.append(url[position:])
+    return "".join(pieces)
+
+
+def _decode_proofpoint_v2(match: re.Match[str]) -> str:
+    return html.unescape(unquote(match.group(1).translate(PROOFPOINT_V2_TRANSLATION)))
 
 
 def _starts_quote(lines: list[str], index: int) -> bool:

@@ -126,6 +126,29 @@ def test_body_text_tidies_whitespace_and_safelinks():
     assert body_text(parse(raw)) == "one\n\ntwo three\nhttps://example.org/a?b=1"
 
 
+def test_body_text_unwraps_proofpoint_links():
+    raw = (
+        b"Content-Type: text/plain; charset=utf-8\n\n"
+        b"plain https://urldefense.com/v3/__https://example.org/a__;!!G!x-1_$\n"
+        b"run https://urldefense.com/v3/__https://example.org/a**Bb__;eHl6!!G!h$\n"
+        # v3 around a safelink around v2, as a gateway may deliver Outlook mail
+        b"nested <https://urldefense.com/v3/__https://nam10.safelinks.protection"
+        b".outlook.com/?url=https*3A*2F*2Furldefense.proofpoint.com*2Fv2*2Furl"
+        b"*3Fu*3Dhttps-3A__example.org_page_*26d*3DDwMFAg&data=05*7C02&reserved=0"
+        b"__;JSUlJSUlJSUlJQ!!G!h$>\n"
+        b"path https://nam10.safelinks.protection.outlook.com/ap/t-12345678/"
+        b"?url=https%3A%2F%2Fexample.org%2Fm&data=05\n"
+        b"bad https://urldefense.com/v3/__https://example.org/a*b*c__;Og!!G!h$\n"
+    )
+    assert body_text(parse(raw)) == (
+        "plain https://example.org/a\n"
+        "run https://example.org/axyzb\n"
+        "nested <https://example.org/page/>\n"
+        "path https://example.org/m\n"
+        "bad https://urldefense.com/v3/__https://example.org/a*b*c__;Og!!G!h$"
+    )
+
+
 def test_body_text_drops_tracking_parameters_and_image_stubs():
     raw = (
         b"Content-Type: text/plain; charset=utf-8\n\n"
