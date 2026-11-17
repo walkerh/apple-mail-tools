@@ -126,6 +126,18 @@ def test_body_text_tidies_whitespace_and_safelinks():
     assert body_text(parse(raw)) == "one\n\ntwo three\nhttps://example.org/a?b=1"
 
 
+def test_body_text_decodes_entities_in_plain_text():
+    raw = (
+        b"Content-Type: text/plain; charset=utf-8\n\n"
+        b"Barista&#39;s choice &amp; more &#x263A; at InTouch&lt;https://x.org/a ;\n"
+        b"AT&T; R&D &unknownentity; a & b &amp\n"
+    )
+    assert body_text(parse(raw)) == (
+        "Barista's choice & more ☺ at InTouch<https://x.org/a ;\n"
+        "AT&T; R&D &unknownentity; a & b &amp"
+    )
+
+
 def test_body_text_unwraps_proofpoint_links():
     raw = (
         b"Content-Type: text/plain; charset=utf-8\n\n"

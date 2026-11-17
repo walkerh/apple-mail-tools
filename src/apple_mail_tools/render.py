@@ -74,6 +74,8 @@ def body_text(parsed: EmailMessage) -> str:
         text = _part_text(part)
         if subtype == "html":
             text = html_to_text(text)
+        else:
+            text = _unescape_entities(text)
         text = _tidy(text)
         if text:
             return text
@@ -167,6 +169,9 @@ TRACKING_PARAMETER = re.compile(
     r"[?&]xsdata=[^&\s>)]*(?:&sdata=[^&\s>)]*)?(?=[\s>)]|$)", re.MULTILINE
 )
 INLINE_IMAGE = re.compile(r"\[cid:[^\]\s]+\]")
+# Some senders (Viva Engage digests) put HTML entities in text/plain parts.
+# Only complete references with a semicolon count, to spare a stray "&".
+ENTITY = re.compile(r"&(?:#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
 
 
 class _TextExtractor(HTMLParser):
@@ -286,6 +291,10 @@ def _part_text(part: MIMEPart) -> str:
         pass
     payload = part.get_payload(decode=True)
     return payload.decode("utf-8", "replace") if isinstance(payload, bytes) else ""
+
+
+def _unescape_entities(text: str) -> str:
+    return ENTITY.sub(lambda match: html.unescape(match.group(0)), text)
 
 
 def _tidy(text: str) -> str:

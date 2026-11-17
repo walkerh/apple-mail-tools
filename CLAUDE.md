@@ -173,8 +173,8 @@ raw message or the attachments are needed. The format follows rt-tools'
   Inline images (mostly signature logos) are only counted.
 - Tidying: Proofpoint URL Defense links (v3, and the v2 links nested in
   them) and Outlook safelinks are unwrapped, SharePoint `xsdata`/`sdata`
-  tracking parameters and `[cid:...]` stubs are dropped, blank lines
-  collapse. Spacing inside a line is kept, because pasted tables need it.
+  tracking parameters and `[cid:...]` stubs are dropped, HTML entities in
+  a plain part (`&#39;`, `&lt;`) are decoded, blank lines collapse. Spacing inside a line is kept, because pasted tables need it.
 - `--trim-quotes` cuts at the first earlier message (Outlook `From:`/`Sent:`
   block, `On ... wrote:`, `-----Original Message-----`), drops `>` lines,
   and notes `*Quoted text trimmed: N lines*`. A message that would be left
