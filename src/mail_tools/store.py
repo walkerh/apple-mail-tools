@@ -128,7 +128,9 @@ class MailStore:
             where.append("instr(lower(a.comment || ' ' || a.address), lower(?))")
             params.append(sender)
         if subject:
-            where.append("instr(lower(m.subject_prefix || s.subject), lower(?))")
+            # subject_prefix is NULL, not empty, for most messages.
+            full_subject = "coalesce(m.subject_prefix, '') || s.subject"
+            where.append(f"instr(lower({full_subject}), lower(?))")
             params.append(subject)
         if unread:
             where.append("m.read = 0")

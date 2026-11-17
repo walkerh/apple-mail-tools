@@ -79,6 +79,8 @@ def test_messages_filters(store):
     assert ids(store.messages(inbox, sender="STONE")) == [6]
     assert ids(store.messages(inbox, sender="rt@")) == [FULL_ID]
     assert ids(store.messages(inbox, subject="re: lunch")) == [6]
+    # Most messages have a NULL prefix, as "Weekly digest" does.
+    assert ids(store.messages(inbox, subject="digest")) == [7]
     assert ids(store.messages(inbox, sort="size")) == [7, FULL_ID, 6]
     # Subjects sort without their "Re: " prefix.
     assert ids(store.messages(inbox, sort="subject")) == [6, FULL_ID, 7]

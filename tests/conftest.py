@@ -38,8 +38,8 @@ ADDRESSES = [
 MESSAGES = [
     (FULL_ID, 1, "", "Transfer request", "11-02T09:00", 1, 1, 0, None, 900, "full"),
     (6, 2, "Re: ", "Lunch", "11-03T12:30", 1, 0, 1, 4, 300, "lunch"),
-    (7, 3, "", "Weekly digest", "11-04T07:00", 1, 1, 1, 0, 5000, None),
-    (PARTIAL_ID, 2, "", "Big numbers", "11-05T15:45", 3, 1, 0, None, 2500, "partial"),
+    (7, 3, None, "Weekly digest", "11-04T07:00", 1, 1, 1, 0, 5000, None),
+    (PARTIAL_ID, 2, None, "Big numbers", "11-05T15:45", 3, 1, 0, None, 2500, "partial"),
     (9, 2, "", "Personal note", "11-06T08:00", 4, 1, 0, None, 100, "note"),
     (10, 3, "", "Receipt", "11-07T08:00", 4, 1, 0, None, 200, "receipt"),
 ]
