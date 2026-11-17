@@ -1,0 +1,129 @@
+"""MailStore queries against the fake Envelope Index."""
+
+from datetime import datetime
+
+import pytest
+
+from mail_tools import MailError, MailStore
+
+from .conftest import EWS, FULL_ID, GMAIL, PARTIAL_ID
+
+
+def ids(messages):
+    return [message.id for message in messages]
+
+
+def test_accounts_are_named_from_accounts_db(store):
+    assert [(a.name, a.uuid, a.scheme) for a in store.accounts()] == [
+        ("Exchange", EWS, "ews"),
+        ("Google", GMAIL, "imap"),
+    ]
+
+
+def test_accounts_fall_back_to_uuid(mail_dir, tmp_path):
+    with MailStore(mail_dir, tmp_path / "missing.sqlite") as store:
+        assert [a.name for a in store.accounts()] == [EWS, GMAIL]
+
+
+def test_account_lookup(store):
+    assert store.account("exchange").uuid == EWS
+    assert store.account(GMAIL.lower()).name == "Google"
+    with pytest.raises(MailError, match="No account named 'Yahoo'"):
+        store.account("Yahoo")
+
+
+def test_mailboxes_have_decoded_nested_paths(store):
+    exchange = store.account("Exchange")
+    assert [box.path for box in store.mailboxes(exchange)] == [
+        "Inbox",
+        "Projects",
+        "Projects/Big Deal",
+    ]
+    assert len(store.mailboxes()) == 5
+
+
+def test_mailbox_lookup_ignores_case(store):
+    exchange = store.account("Exchange")
+    assert store.mailbox(exchange, "projects/big deal").id == 3
+    with pytest.raises(MailError, match="No mailbox 'Nope'"):
+        store.mailbox(exchange, "Nope")
+
+
+def test_messages_newest_first(store):
+    inbox = store.mailbox(store.account("Exchange"), "Inbox")
+    messages = store.messages(inbox)
+    assert ids(messages) == [7, 6, FULL_ID]
+    assert ids(store.messages(inbox, reverse=True, limit=2)) == [FULL_ID, 6]
+
+
+def test_message_fields(store):
+    lunch = store.get([6])[0]
+    assert lunch.subject == "Re: Lunch"
+    assert lunch.sender == "Bob Stone <bob@example.org>"
+    assert lunch.message_id == "<lunch@example.org>"
+    assert lunch.date.replace(tzinfo=None) == datetime(2026, 11, 3, 12, 30)
+    assert lunch.date.tzinfo is not None
+    assert (lunch.read, lunch.flag) == (False, "blue")
+    assert lunch.mailbox.path == "Inbox"
+
+
+def test_flag_colour(store):
+    by_id = {message.id: message.flag for message in store.get([FULL_ID, 6, 7])}
+    assert by_id == {FULL_ID: None, 6: "blue", 7: "red"}
+
+
+def test_messages_filters(store):
+    inbox = store.mailbox(store.account("Exchange"), "Inbox")
+    assert ids(store.messages(inbox, unread=True)) == [6]
+    assert ids(store.messages(inbox, flagged=True)) == [7, 6]
+    assert ids(store.messages(inbox, sender="STONE")) == [6]
+    assert ids(store.messages(inbox, sender="rt@")) == [FULL_ID]
+    assert ids(store.messages(inbox, subject="re: lunch")) == [6]
+    assert ids(store.messages(inbox, sort="size")) == [7, FULL_ID, 6]
+    # Subjects sort without their "Re: " prefix.
+    assert ids(store.messages(inbox, sort="subject")) == [6, FULL_ID, 7]
+
+
+def test_messages_date_range(store):
+    inbox = store.mailbox(store.account("Exchange"), "Inbox")
+    since = datetime(2026, 11, 3, 12, 30)
+    assert ids(store.messages(inbox, since=since)) == [7, 6]
+    assert ids(store.messages(inbox, until=since)) == [FULL_ID]
+
+
+def test_messages_recursive_and_whole_account(store):
+    exchange = store.account("Exchange")
+    projects = store.mailbox(exchange, "Projects")
+    assert ids(store.messages(projects)) == []
+    assert ids(store.messages(projects, recursive=True)) == [PARTIAL_ID]
+    assert ids(store.messages(exchange)) == [PARTIAL_ID, 7, 6, FULL_ID]
+
+
+def test_gmail_label_lists_messages_stored_in_all_mail(store):
+    google = store.account("Google")
+    inbox = store.messages(store.mailbox(google, "INBOX"))
+    assert ids(inbox) == [9]
+    assert inbox[0].mailbox.path == "[Gmail]/All Mail"
+    assert ids(store.messages(google)) == [10, 9]
+
+
+def test_unknown_sort_key(store):
+    with pytest.raises(MailError, match="Unknown sort key"):
+        store.messages(store.account("Exchange"), sort="colour")
+
+
+def test_resolve_accepts_row_ids_and_message_ids(store):
+    found = store.resolve(["<partial@example.org>", "6", "full@example.org"])
+    assert ids(found) == [PARTIAL_ID, 6, FULL_ID]
+
+
+def test_resolve_reports_missing(store):
+    with pytest.raises(MailError, match="No message with ID 999"):
+        store.resolve(["999"])
+    with pytest.raises(MailError, match="No message with Message-ID <x@y>"):
+        store.resolve(["<x@y>"])
+
+
+def test_missing_mail_dir(tmp_path):
+    with pytest.raises(MailError, match="Cannot read"):
+        MailStore(tmp_path / "nowhere")
