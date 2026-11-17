@@ -161,6 +161,7 @@ PROOFPOINT_V2 = re.compile(
     r"https://urldefense\.proofpoint\.com/v2/url\?u=([^&\s>)]+)[^\s>)]*"
 )
 PROOFPOINT_V2_TRANSLATION = str.maketrans("-_", "%/")
+MAX_LINK_LAYERS = 5
 # SharePoint links end in long opaque xsdata/sdata tracking parameters.
 TRACKING_PARAMETER = re.compile(
     r"[?&]xsdata=[^&\s>)]*(?:&sdata=[^&\s>)]*)?(?=[\s>)]|$)", re.MULTILINE
@@ -305,12 +306,18 @@ def _tidy(text: str) -> str:
 def _unwrap_links(text: str) -> str:
     """Restore URLs wrapped by Proofpoint and Outlook safelinks.
 
-    The layers nest in this order: Proofpoint v3 around a safelink around
-    Proofpoint v2.
+    The layers nest in either order (internal mail has Proofpoint v3 around
+    a safelink around v2; external mail a safelink around v3), so peel them
+    until nothing changes.
     """
-    text = PROOFPOINT_V3.sub(_decode_proofpoint_v3, text)
-    text = SAFELINK.sub(lambda match: unquote(match.group(1)), text)
-    return PROOFPOINT_V2.sub(_decode_proofpoint_v2, text)
+    for _ in range(MAX_LINK_LAYERS):
+        unwrapped = PROOFPOINT_V3.sub(_decode_proofpoint_v3, text)
+        unwrapped = SAFELINK.sub(lambda match: unquote(match.group(1)), unwrapped)
+        unwrapped = PROOFPOINT_V2.sub(_decode_proofpoint_v2, unwrapped)
+        if unwrapped == text:
+            break
+        text = unwrapped
+    return text
 
 
 def _decode_proofpoint_v3(match: re.Match[str]) -> str:

@@ -136,6 +136,10 @@ def test_body_text_unwraps_proofpoint_links():
         b".outlook.com/?url=https*3A*2F*2Furldefense.proofpoint.com*2Fv2*2Furl"
         b"*3Fu*3Dhttps-3A__example.org_page_*26d*3DDwMFAg&data=05*7C02&reserved=0"
         b"__;JSUlJSUlJSUlJQ!!G!h$>\n"
+        # a safelink around v3, as external mail arrives
+        b"outer https://nam10.safelinks.protection.outlook.com/?url=https%3A%2F%2F"
+        b"urldefense.com%2Fv3%2F__https%3A%2F%2Fexample.org%2Fo__%3B!!G!h%24"
+        b"&data=05%7C02\n"
         b"path https://nam10.safelinks.protection.outlook.com/ap/t-12345678/"
         b"?url=https%3A%2F%2Fexample.org%2Fm&data=05\n"
         b"bad https://urldefense.com/v3/__https://example.org/a*b*c__;Og!!G!h$\n"
@@ -144,6 +148,7 @@ def test_body_text_unwraps_proofpoint_links():
         "plain https://example.org/a\n"
         "run https://example.org/axyzb\n"
         "nested <https://example.org/page/>\n"
+        "outer https://example.org/o\n"
         "path https://example.org/m\n"
         "bad https://urldefense.com/v3/__https://example.org/a*b*c__;Og!!G!h$"
     )
