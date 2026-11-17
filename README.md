@@ -15,6 +15,7 @@ sends or deletes mail.
 | `mail-flag` | flag or unflag messages, mark them read or unread |
 | `mail-open` | show messages in Mail |
 | `mail-draft` | save a draft from text or HTML, with attachments |
+| `mail-reply` | save a reply draft, quoting the original |
 
 ## Requirements
 
@@ -120,6 +121,10 @@ mail-open 388046
 mail-draft -s 'Vacation summary' --to someone@example.org \
     --attach numbers.tsv summary.html
 echo 'Short note.' | mail-draft -s 'Note' --to someone@example.org
+
+# Save a reply above the signature and a quote of the original
+echo 'Done; see the ticket.' | mail-reply 388046
+mail-reply --all --no-quote 388046 reply.txt
 ```
 
 `mail-mv` lists the messages on stderr and asks before moving them. Without
@@ -130,6 +135,12 @@ per line in the order given, ready to pipe into the next tool.
 
 `mail-draft` saves into the account's Drafts mailbox and never sends. Mail
 adds your signature. A compose window appears briefly while it works.
+
+`mail-reply` saves a reply draft the same way. Mail sets the recipients,
+subject and threading headers; `--all` replies to all. The draft is the
+text, your signature, then the original quoted with `>`, built from the
+plain-text body because Mail drops its own quote when a script writes the
+reply. It takes several seconds.
 
 Every write tool takes `-n`/`--dry-run`.
 

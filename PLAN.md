@@ -11,7 +11,7 @@ real Mail, including `mail-mv --print-ids` (Inbox → Archive → Inbox).
 
 Next:
 
-1. `mail-reply` (write side, below)
+1. `mail-reply --all` on real mail (write side, below)
 2. Attachment extraction as its own primitive (read side, below)
 
 For testing the write tools, use only messages the user has set aside
@@ -51,14 +51,14 @@ should produce (recipients, subject, threading headers, quoting).
 - [x] Probe `reply m` (2026-11-17; findings in `CLAUDE.md`):
       headers are right, saving needs `save` then close, and writing the
       body drops Mail's quote
-- [ ] `mail-reply ID`: a reply draft as its own primitive, mirroring
+- [x] `mail-reply ID`: a reply draft as its own primitive, mirroring
       rt-tools' `reply-ticket`. Uses `reply m` so that Mail sets the
       recipients, subject and threading headers, and writes the reply
       text followed by a quote built from the stored original
       (`On <date>, <sender> wrote:` and `>` lines). Saves a draft; never
       sends. The signature goes between the text and the quote, written
-      by us with Mail's own cleared (verified by hand). Still to check:
-      reply-all, which needs a test message with Cc recipients.
+      by us with Mail's own cleared (verified by hand).
+- [ ] Try `mail-reply --all` on a test message with Cc recipients
 
 No send and no delete commands.
 

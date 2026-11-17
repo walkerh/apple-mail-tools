@@ -170,3 +170,41 @@ def test_mail_open_opens_each_message(monkeypatch):
     monkeypatch.setattr(cli, "open_message", opened.append)
     assert cli.mail_open(["6"]) == 0
     assert [message.id for message in opened] == [6]
+
+
+def test_mail_reply_quotes_the_original(monkeypatch):
+    replies = []
+    monkeypatch.setattr(cli, "create_reply", lambda m, **kw: replies.append((m, kw)))
+    monkeypatch.setattr("sys.stdin", io.StringIO("Done.\n"))
+    assert cli.mail_reply(["<full@example.org>"]) == 0
+    ((message, kwargs),) = replies
+    assert message.id == FULL_ID
+    assert kwargs["body"] == "Done.\n"
+    assert kwargs["quote"].endswith("wrote:\n\n> Please transfer the data.\n")
+    assert kwargs["reply_all"] is False
+
+
+def test_mail_reply_all_without_quote(monkeypatch, tmp_path):
+    replies = []
+    monkeypatch.setattr(cli, "create_reply", lambda m, **kw: replies.append(kw))
+    body = tmp_path / "reply.txt"
+    body.write_text("Agreed.\n")
+    assert cli.mail_reply(["--all", "--no-quote", str(FULL_ID), str(body)]) == 0
+    assert replies == [{"body": "Agreed.\n", "quote": "", "reply_all": True}]
+
+
+def test_mail_reply_dry_run(scripts, capsys, monkeypatch):
+    monkeypatch.setattr("sys.stdin", io.StringIO("Done.\n"))
+    assert cli.mail_reply(["-n", str(FULL_ID)]) == 0
+    assert scripts == []
+    err = capsys.readouterr().err
+    assert "Would reply: 5\tTransfer request" in err
+    assert "from: Ada via RT <rt@example.org>" in err
+    assert "body: 6 characters of text" in err
+    assert "quote: 1 lines" in err
+
+
+def test_mail_reply_refuses_other_accounts(scripts, capsys):
+    assert cli.mail_reply(["9"]) == 1
+    assert scripts == []
+    assert "No message 9 in account Exchange" in capsys.readouterr().err

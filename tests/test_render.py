@@ -8,6 +8,7 @@ from apple_mail_tools.render import (
     body_text,
     html_to_text,
     list_attachments,
+    quote_original,
     trim_quoted,
 )
 
@@ -241,3 +242,15 @@ def test_list_attachments_counts_inline_images():
         ("scan.png", "image/png", 3000),
         ("résumé.pdf", "application/pdf", 5),
     ]
+
+
+def test_quote_original(store):
+    message = store.get([FULL_ID])[0]
+    raw = FULL_EML.replace(b"the data.\n", b"the data.\n\nThanks\n")
+    assert quote_original(message, raw) == (
+        "On Nov 2, 2026, at 08:59, Ada via RT <rt@example.org> wrote:\n"
+        "\n"
+        "> Please transfer the data.\n"
+        ">\n"
+        "> Thanks\n"
+    )

@@ -9,6 +9,7 @@ from apple_mail_tools import (
     MailError,
     actions,
     create_draft,
+    create_reply,
     flag_messages,
     move_messages,
     open_message,
@@ -135,3 +136,37 @@ def test_open_message_uses_message_url(store, monkeypatch):
 def test_open_message_needs_a_message_id(store):
     with pytest.raises(MailError, match="Message 7 has no Message-ID"):
         open_message(store.get([7])[0])
+
+
+def test_create_reply_script(store, scripts):
+    create_reply(store.get([6])[0], body="Yes.\n\n", quote="On ... wrote:\n")
+    (script,) = scripts
+    assert script.count("read POSIX file") == 2
+    assert f'first message of mailbox "Inbox" of account id "{EWS}"' in script
+    assert "whose id is 6" in script
+    assert "set r to reply m opening window yes\n" in script
+    assert "set message signature of r to missing value" in script
+    assert "bodyText & signatureText & quoteText" in script
+    assert script.index("save r") < script.index("close window 1 saving yes")
+    assert "send" not in script.replace("sender", "")
+
+
+def test_create_reply_to_all_without_text(store, scripts):
+    create_reply(store.get([6])[0], reply_all=True)
+    (script,) = scripts
+    assert "reply m opening window yes with reply to all" in script
+    assert 'set bodyText to ""' in script
+    assert 'set quoteText to ""' in script
+
+
+def test_create_reply_passes_text_through_files(store, monkeypatch):
+    texts = []
+
+    def fake_run(script):
+        for part in script.split('read POSIX file "')[1:]:
+            texts.append(Path(part.split('"')[0]).read_text(encoding="utf-8"))
+        return ""
+
+    monkeypatch.setattr(actions, "_run_osascript", fake_run)
+    create_reply(store.get([6])[0], body='Sure — "ok"\n\n', quote="> hi\n")
+    assert texts == ['Sure — "ok"', "> hi\n"]

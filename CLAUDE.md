@@ -80,6 +80,7 @@ pipes. No LLM calls, no state store, no TUI.
 | `mail-flag ID...` | flag red, `--color`, `--clear`, `--read`, `--unread` |
 | `mail-open ID...` | show messages in Mail (`message://` URL) |
 | `mail-draft [FILE]` | save a text or HTML draft, `--attach`; never sends |
+| `mail-reply ID [FILE]` | save a reply draft: text, signature, quote; `--all`, `--no-quote` |
 
 Conventions:
 
@@ -230,6 +231,9 @@ The terminal needs Automation permission to control Mail.
     signature of r)`, `set message signature of r to missing value`, and
     write text, signature, quote. Headers are unaffected. A message with
     no signature makes `message signature of r` an error.
+  - `mail-reply` does exactly this, quoting `render.body_text` of the
+    original under `On <date sent>, <sender> wrote:`. Verified by hand
+    (2026-11-17); `with reply to all` is not yet tried on real mail.
 
 Write tools are not exercised by the test suite against real Mail. Test
 them by hand on messages the user has set aside for it; `PLAN.md` says

@@ -108,6 +108,25 @@ def trim_quoted(text: str) -> tuple[str, int]:
     return _tidy("\n".join(kept)), len(lines) - len(kept)
 
 
+def quote_original(message: Message, raw: bytes) -> str:
+    """The message's body quoted for a reply, as Mail quotes it.
+
+    An "On <date>, <sender> wrote:" line, a blank line, then the body text
+    with every line prefixed by "> " (">" alone for a blank line).
+    """
+    parsed = email.message_from_bytes(raw, policy=policy.default)
+    assert isinstance(parsed, EmailMessage)
+    when = message.date_sent or message.date
+    attribution = (
+        f"On {when:%b} {when.day}, {when.year}, at {when:%H:%M}, {message.sender}"
+        if when
+        else f"On an unknown date, {message.sender}"
+    )
+    lines = [f"{attribution} wrote:", ""]
+    lines += [f"> {line}" if line else ">" for line in body_text(parsed).split("\n")]
+    return "\n".join(lines) + "\n"
+
+
 def list_attachments(parsed: EmailMessage) -> tuple[list[Attachment], int]:
     """Named parts of a message, and a count of its inline images.
 

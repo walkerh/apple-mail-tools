@@ -102,6 +102,25 @@ def create_draft(
         _run_osascript(script)
 
 
+def create_reply(
+    message: Message, *, body: str = "", quote: str = "", reply_all: bool = False
+) -> None:
+    """Save a reply to a message in the account's Drafts. Never sends it.
+
+    Mail sets the recipients, subject, threading headers and Bcc-to-self.
+    Writing the body drops Mail's own quote of the original, so the caller
+    supplies `quote` (see render.quote_original). The draft is the body,
+    then the account's signature, then the quote, as Mail lays out a reply.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        files = {}
+        for name, text in (("body", body.rstrip()), ("quote", quote)):
+            if text:
+                files[name] = Path(tmp) / f"{name}.txt"
+                files[name].write_text(text, encoding="utf-8")
+        _run_osascript(_reply_script(message, files, reply_all))
+
+
 # Helpers
 
 
@@ -161,6 +180,50 @@ tell application "Mail"
     else
         save d
     end if
+end tell
+"""
+
+
+def _reply_script(message: Message, files: dict[str, Path], reply_all: bool) -> str:
+    """AppleScript that writes a reply and saves it by closing its window.
+
+    Unlike a new draft, a reply is discarded by `close window 1 saving yes`
+    alone: it needs an explicit `save` first. Mail's signature is cleared
+    and written between the body and the quote, since Mail would otherwise
+    append it after the quote. The pauses are those the reply was verified
+    with; Mail needs time to fill in the compose window.
+    """
+    reads = "\n".join(
+        f"set {name}Text to read POSIX file {_quoted(str(path))} as «class utf8»"
+        if (path := files.get(name))
+        else f'set {name}Text to ""'
+        for name in ("body", "quote")
+    )
+    box = _mailbox_reference(message.mailbox)
+    every = " with reply to all" if reply_all else ""
+    return f"""\
+{reads}
+tell application "Mail"
+    set m to first message of {box} whose id is {message.id}
+    set r to reply m opening window yes{every}
+    delay 2
+    set title to subject of r
+    try
+        set signatureText to ""
+        try
+            set signatureText to content of (message signature of r) & linefeed
+        end try
+        set message signature of r to missing value
+        if bodyText is not "" then set bodyText to bodyText & linefeed & linefeed
+        set content of r to bodyText & signatureText & quoteText
+        delay 1
+        save r
+        delay 5
+    on error problem number code
+        if name of window 1 is title then close window 1 saving no
+        error problem number code
+    end try
+    if name of window 1 is title then close window 1 saving yes
 end tell
 """
 

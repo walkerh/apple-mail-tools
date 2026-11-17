@@ -1,5 +1,5 @@
 """Console scripts: mail-folders, mail-ls, mail-fetch, mail-show, mail-mv,
-mail-flag, mail-open, mail-draft."""
+mail-flag, mail-open, mail-draft, mail-reply."""
 
 from __future__ import annotations
 
@@ -16,9 +16,15 @@ from pathlib import Path
 from typing import TextIO
 
 from . import __version__
-from .actions import create_draft, flag_messages, move_messages, open_message
+from .actions import (
+    create_draft,
+    create_reply,
+    flag_messages,
+    move_messages,
+    open_message,
+)
 from .emlx import load_eml, load_raw, save_attachments
-from .render import render_message
+from .render import quote_original, render_message
 from .store import FLAG_COLORS, SORTS, Mailbox, MailError, MailStore, Message
 
 NEW_ID_TIMEOUT = 15  # seconds to wait for Mail to record a moved message
@@ -246,6 +252,35 @@ def mail_draft(argv: list[str] | None = None) -> int:
     return run(parser, argv, draft)
 
 
+def mail_reply(argv: list[str] | None = None) -> int:
+    """Save a reply to a message in Drafts. Never sends it."""
+    parser = make_parser(
+        "Create a reply draft in Apple Mail. Mail sets the recipients, subject"
+        " and threading headers; the text goes above the signature and a quote"
+        " of the original. The draft is saved in Drafts and is never sent."
+    )
+    add_account_argument(parser)
+    parser.add_argument("id", metavar="ID", help="row ID or RFC Message-ID")
+    parser.add_argument(
+        "body",
+        nargs="?",
+        default="-",
+        metavar="FILE",
+        help="file holding the reply text (default: stdin)",
+    )
+    parser.add_argument("--all", action="store_true", help="reply to all recipients")
+    parser.add_argument(
+        "--no-quote", action="store_true", help="leave out the original message"
+    )
+    parser.add_argument(
+        "-n",
+        "--dry-run",
+        action="store_true",
+        help="show what would be drafted without creating it",
+    )
+    return run(parser, argv, reply)
+
+
 # Commands
 
 
@@ -385,11 +420,7 @@ def open_messages(store: MailStore, args: Namespace) -> int:
 def draft(store: MailStore, args: Namespace) -> int:
     account = store.account(args.account)
     html = args.html or args.body.lower().endswith((".html", ".htm"))
-    try:
-        from_stdin = args.body == "-"
-        body = sys.stdin.read() if from_stdin else Path(args.body).read_text("utf-8")
-    except OSError as error:
-        raise MailError(f"Cannot read {args.body}: {error.strerror}") from error
+    body = read_body(args.body)
     if args.dry_run:
         kind = "HTML" if html else "text"
         print(f"Would draft in {account.name}: {args.subject!r}", file=sys.stderr)
@@ -408,6 +439,31 @@ def draft(store: MailStore, args: Namespace) -> int:
         bcc=args.bcc,
         attachments=args.attach,
     )
+    return 0
+
+
+def reply(store: MailStore, args: Namespace) -> int:
+    args.ids = [args.id]
+    messages, status = resolve_each(store, args)
+    if status:
+        return status
+    if len(messages) > 1:
+        ids = ", ".join(str(message.id) for message in messages)
+        raise MailError(
+            f"{args.id} is stored {len(messages)} times ({ids}); give one row ID"
+        )
+    (message,) = messages
+    body = read_body(args.body)
+    quote = "" if args.no_quote else quote_original(message, load_raw(store, message))
+    if args.dry_run:
+        action = "reply to all" if args.all else "reply"
+        print(f"Would {action}: {message.id}\t{message.subject}", file=sys.stderr)
+        print(f"  from: {message.sender}", file=sys.stderr)
+        print(f"  body: {len(body)} characters of text", file=sys.stderr)
+        quoted = len(quote.splitlines()) - 2 if quote else 0
+        print(f"  quote: {quoted} lines", file=sys.stderr)
+        return 0
+    create_reply(message, body=body, quote=quote, reply_all=args.all)
     return 0
 
 
@@ -500,6 +556,14 @@ def resolve_each(store: MailStore, args: Namespace) -> tuple[list[Message], int]
             complain(args.prog, error)
             status = 1
     return messages, status
+
+
+def read_body(source: str) -> str:
+    """The text of a file, or of stdin for '-'."""
+    try:
+        return sys.stdin.read() if source == "-" else Path(source).read_text("utf-8")
+    except OSError as error:
+        raise MailError(f"Cannot read {source}: {error.strerror}") from error
 
 
 def confirmed(question: str, args: Namespace) -> bool:
