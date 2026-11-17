@@ -99,12 +99,10 @@ def test_messages_recursive_and_whole_account(store):
     assert ids(store.messages(exchange)) == [PARTIAL_ID, 7, 6, FULL_ID]
 
 
-def test_gmail_label_lists_messages_stored_in_all_mail(store):
+def test_label_mailboxes_are_unsupported(store):
     google = store.account("Google")
-    inbox = store.messages(store.mailbox(google, "INBOX"))
-    assert ids(inbox) == [9]
-    assert inbox[0].mailbox.path == "[Gmail]/All Mail"
-    assert ids(store.messages(google)) == [10, 9]
+    with pytest.raises(MailError, match="'INBOX' is a label mailbox"):
+        store.messages(store.mailbox(google, "INBOX"))
 
 
 def test_unknown_sort_key(store):

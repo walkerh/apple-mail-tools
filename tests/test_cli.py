@@ -40,8 +40,11 @@ def test_mail_folders_tsv(capsys):
     assert cli.mail_folders([]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == "account\tmailbox\ttotal\tunread"
-    assert "Exchange\tProjects/Big Deal\t1\t0" in lines
-    assert "Google\t[Gmail]/All Mail\t2\t0" in lines
+    assert lines[1:] == [
+        "Exchange\tInbox\t3\t1",
+        "Exchange\tProjects\t0\t0",
+        "Exchange\tProjects/Big Deal\t1\t0",
+    ]
 
 
 def test_mail_folders_one_account_json(capsys):
@@ -74,9 +77,9 @@ def test_mail_ls_filters(capsys):
 
 def test_mail_ls_account_from_environment(capsys, monkeypatch):
     monkeypatch.setenv(cli.ACCOUNT_ENV, "Google")
-    assert cli.mail_ls([]) == 0
+    assert cli.mail_ls(["-A"]) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert [line.split("\t")[0] for line in lines[1:]] == ["9"]
+    assert [line.split("\t")[0] for line in lines[1:]] == ["10", "9"]
 
 
 def test_mail_ls_unknown_mailbox(capsys):

@@ -4,6 +4,12 @@ Small Unix-style tools for Apple Mail, modelled on `../request-tracker-tools/`:
 one console script per verb with a Python API behind each, usable from
 scripts, notebooks, and by Claude as an assistant.
 
+**Scope: the Exchange account only.** Apple Mail is the centre of Walker's
+work email, with the BCM Exchange server as the source of truth. Personal
+mail (Gmail, iCloud) is deliberately kept out of Apple Mail and out of these
+tools: do not build, test or probe against other accounts, even while their
+data is still present in the store.
+
 See `PLAN.md` for what is built, what is next, and the open findings about
 the write side.
 
@@ -57,7 +63,7 @@ pipes. No LLM calls, no state store, no TUI.
 
 | Command | Does |
 |---|---|
-| `mail-folders` | accounts and full nested mailbox paths with counts |
+| `mail-folders` | full nested mailbox paths with counts |
 | `mail-ls` | list N messages by mailbox, date, sender, subject, state, sort |
 | `mail-fetch ID...` | write `<ID>.eml`; `--attachments` extracts them too |
 
@@ -70,8 +76,8 @@ Conventions:
   several mailboxes resolves to every copy.
 - **`-` as an ID** reads IDs from stdin, taking column 1 and skipping the
   header, so `mail-ls ... | mail-fetch -` works.
-- **Account**: `mail-ls` defaults to `$MAIL_TOOLS_ACCOUNT`, else `Exchange`.
-  `--account` takes a name or UUID. `mail-folders` lists every account.
+- **Account**: every tool defaults to `$MAIL_TOOLS_ACCOUNT`, else `Exchange`.
+  `--account` takes a name or UUID.
 - **Mailbox**: `mail-ls` defaults to `Inbox`. Paths are the full nested path
   (`Projects/Big Deal`); case is ignored when that is unambiguous.
 - **Dates** print as ISO 8601 in local time with offset. `--since` and
@@ -100,17 +106,16 @@ Disk Access.
   purple, gray, and only means something when `flagged` is 1.
 - **Subjects sort without their prefix**: the full subject is
   `subject_prefix || subjects.subject`.
-- **Gmail labels**: a mailbox with a non-null `source` is a label. Its
-  messages are stored in the source mailbox (`[Gmail]/All Mail`) and tied to
-  the label by the `labels` table. `mail-ls` on a label therefore reports
-  `[Gmail]/All Mail` in the mailbox column.
+- **Label mailboxes**: a mailbox with a non-null `source` is a Gmail-style
+  label whose messages live in the source mailbox. Exchange has none;
+  `MailStore.messages` refuses them rather than return nothing.
 
 ### Account names
 
 The Envelope Index only knows account UUIDs. Names come from
-`~/Library/Accounts/Accounts4.sqlite` (`ZACCOUNT.ZACCOUNTDESCRIPTION`); IMAP
-accounts have none of their own, so the parent account's is used ("Google",
-"iCloud"). If that database cannot be read, the UUID is the name.
+`~/Library/Accounts/Accounts4.sqlite` (`ZACCOUNT.ZACCOUNTDESCRIPTION`,
+falling back to the parent account's). If that database cannot be read, the
+UUID is the name.
 
 ### Message files
 
@@ -127,8 +132,8 @@ accounts have none of their own, so the parent account's is used ("Google",
   `Data/.../Attachments/<ROWID>/<part number>/<one file>`, where the part
   number is IMAP-style (`2`, `1.2`). A `message/rfc822` part's file is the
   raw embedded message. `emlx.restore_attachments` puts them back.
-- Over IMAP, Mail may not have downloaded a part at all, body text included.
-  `mail-fetch` then warns `part N is not on disk` and writes what exists.
+- If a part's file is absent, `mail-fetch` warns `part N is not on disk` and
+  writes what exists.
 
 ---
 

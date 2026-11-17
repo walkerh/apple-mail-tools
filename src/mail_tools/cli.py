@@ -31,9 +31,7 @@ MESSAGE_COLUMNS = ("id", "date", "read", "flag", "from", "subject", "mailbox")
 def mail_folders(argv: list[str] | None = None) -> int:
     """List mailboxes with their full nested paths and message counts."""
     parser = make_parser("List Apple Mail mailboxes with message counts.")
-    parser.add_argument(
-        "-a", "--account", help="account name or UUID (default: every account)"
-    )
+    add_account_argument(parser)
     add_json_argument(parser)
     return run(parser, argv, list_folders)
 
@@ -133,8 +131,7 @@ def mail_fetch(argv: list[str] | None = None) -> int:
 
 
 def list_folders(store: MailStore, args: Namespace) -> int:
-    account = store.account(args.account) if args.account else None
-    rows = (box.as_dict() for box in store.mailboxes(account))
+    rows = (box.as_dict() for box in store.mailboxes(store.account(args.account)))
     write_rows(rows, FOLDER_COLUMNS, args.json)
     return 0
 

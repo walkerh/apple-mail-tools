@@ -6,7 +6,7 @@ closed.
 
 | Command | Does |
 |---|---|
-| `mail-folders` | list accounts and mailboxes with message counts |
+| `mail-folders` | list mailboxes with message counts |
 | `mail-ls` | list messages in a mailbox |
 | `mail-fetch` | write messages as `.eml` files, optionally with attachments |
 
@@ -37,7 +37,7 @@ uv run mail-ls
 ## Usage
 
 ```bash
-# Every mailbox in every account, with total and unread counts
+# Every mailbox, with total and unread counts
 mail-folders
 
 # The 20 newest messages in the Inbox
@@ -73,14 +73,11 @@ one JSON object per line with more fields, including the RFC `Message-ID`.
 not downloaded a message, `mail-fetch` reports it on stderr and exits with
 status 1. If only part of a message is missing, it warns and writes the rest.
 
-### Accounts
+### Account
 
-`mail-ls` uses the account named by `$MAIL_TOOLS_ACCOUNT`, or `Exchange` if
-that is unset. `--account` takes an account name as shown by `mail-folders`,
-or its UUID.
-
-Gmail labels are listed as mailboxes, but Gmail stores each message once, in
-`[Gmail]/All Mail`, so that is what the `mailbox` column shows.
+These tools are for the Exchange account in Apple Mail. Every command uses
+the account named by `$MAIL_TOOLS_ACCOUNT`, or `Exchange` if that is unset;
+`--account` takes an account name or UUID.
 
 ## Python API
 

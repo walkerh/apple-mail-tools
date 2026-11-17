@@ -5,10 +5,12 @@ only: the schema, the on-disk layout and the .emlx format.
 """
 
 import email
+import os
 
 import pytest
 
 from mail_tools import MailError, MailStore, load_eml
+from mail_tools.cli import ACCOUNT_ENV, DEFAULT_ACCOUNT, DEFAULT_MAILBOX
 
 pytestmark = pytest.mark.integration
 
@@ -21,9 +23,9 @@ def store():
 
 @pytest.fixture(scope="module")
 def recent(store):
-    """The newest messages in the mailbox holding the most mail."""
-    biggest = max(store.mailboxes(), key=lambda box: box.total)
-    return store.messages(biggest, limit=40)
+    """The newest messages in the default account's Inbox."""
+    account = store.account(os.environ.get(ACCOUNT_ENV, DEFAULT_ACCOUNT))
+    return store.messages(store.mailbox(account, DEFAULT_MAILBOX), limit=40)
 
 
 def test_recent_messages_load_as_eml(store, recent):

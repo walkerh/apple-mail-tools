@@ -167,11 +167,13 @@ class MailStore:
     def _scope_clause(self, scope: Account | Mailbox, recursive: bool) -> str:
         """SQL condition selecting the messages in an account or mailbox.
 
-        A Gmail label is a mailbox with a `source`: its messages are stored in
-        the source mailbox (All Mail) and tied to the label by the labels table.
+        Label mailboxes (those with a `source`, as Gmail uses) hold no messages
+        of their own and are not supported.
         """
         if isinstance(scope, Account):
-            boxes = [box for box in self.mailboxes(scope) if box.source is None]
+            boxes = self.mailboxes(scope)
+        elif scope.source is not None:
+            raise MailError(f"{scope.path!r} is a label mailbox, which is unsupported")
         elif recursive:
             prefix = scope.path + "/"
             boxes = [
@@ -182,16 +184,7 @@ class MailStore:
         else:
             boxes = [scope]
         stored = [box.id for box in boxes if box.source is None]
-        labels = [box.id for box in boxes if box.source is not None]
-        clauses = []
-        if stored:
-            clauses.append(f"m.mailbox IN ({_csv(stored)})")
-        if labels:
-            clauses.append(
-                "m.ROWID IN (SELECT message_id FROM labels"
-                f" WHERE mailbox_id IN ({_csv(labels)}))"
-            )
-        return f"({' OR '.join(clauses)})" if clauses else "0"
+        return f"m.mailbox IN ({_csv(stored)})"
 
     def _row_ids_for_header(self, message_id: str) -> list[int]:
         bare = message_id.strip().strip("<>")
@@ -254,7 +247,7 @@ class Mailbox:
     path: str  # full nested path, e.g. "Projects/Big Deal"
     total: int
     unread: int
-    source: int | None  # mailbox that stores a Gmail label's messages
+    source: int | None  # set on label mailboxes, which are unsupported
 
     def as_dict(self) -> dict:
         return {

@@ -153,7 +153,6 @@ def _build_envelope_index(path: Path) -> None:
         CREATE TABLE subjects (ROWID INTEGER PRIMARY KEY, subject TEXT);
         CREATE TABLE message_global_data (ROWID INTEGER PRIMARY KEY,
             message_id_header TEXT);
-        CREATE TABLE labels (message_id INTEGER, mailbox_id INTEGER);
         CREATE TABLE messages (ROWID INTEGER PRIMARY KEY,
             global_message_id INTEGER, sender INTEGER, subject_prefix TEXT,
             subject INTEGER, date_sent INTEGER, date_received INTEGER,
@@ -187,8 +186,6 @@ def _build_envelope_index(path: Path) -> None:
                 flag_color,
             ),
         )
-    # Message 9 carries the Gmail INBOX label; message 10 is archived.
-    db.execute("INSERT INTO labels VALUES (9, 5)")
     db.commit()
     db.close()
 
