@@ -1,16 +1,19 @@
 # mail-tools
 
-Small Unix-style tools for Apple Mail. They read Mail's own on-disk store
-directly, so they are fast, need no separate index, and work while Mail is
-closed.
+Small Unix-style tools for Apple Mail. The read tools go straight to Mail's
+own on-disk store, so they are fast, need no separate index, and work while
+Mail is closed. The write tools script Mail with AppleScript. Nothing here
+sends or deletes mail.
 
 | Command | Does |
 |---|---|
 | `mail-folders` | list mailboxes with message counts |
 | `mail-ls` | list messages in a mailbox |
 | `mail-fetch` | write messages as `.eml` files, optionally with attachments |
-
-Tools that change Mail (move, flag, draft) are planned; see `PLAN.md`.
+| `mail-mv` | move messages to another mailbox |
+| `mail-flag` | flag or unflag messages, mark them read or unread |
+| `mail-open` | show messages in Mail |
+| `mail-draft` | save a draft from text or HTML, with attachments |
 
 ## Requirements
 
@@ -18,6 +21,8 @@ Tools that change Mail (move, flag, draft) are planned; see `PLAN.md`.
 - Python 3.11+ and `uv`
 - **Full Disk Access** for the terminal (System Settings → Privacy &
   Security), so it can read `~/Library/Mail`
+- **Automation** permission for the terminal to control Mail, for the write
+  tools; macOS asks the first time
 
 ## Installation
 
@@ -72,6 +77,43 @@ one JSON object per line with more fields, including the RFC `Message-ID`.
 `--attachments` it also extracts them into `<output-dir>/<ID>/`. If Mail has
 not downloaded a message, `mail-fetch` reports it on stderr and exits with
 status 1. If only part of a message is missing, it warns and writes the rest.
+
+### Changing mail
+
+```bash
+# Flag red; pick a colour; remove the flag
+mail-flag 388046
+mail-flag --color blue 388046
+mail-flag --clear 388046
+
+# Mark read or unread without touching the flag
+mail-flag --read 388046 388045
+
+# See what a move would do, then do it
+mail-mv -n -t 'Projects/Big Deal' 388046 388045
+mail-mv -t 'Projects/Big Deal' 388046 388045
+
+# File everything from one sender, without the question
+mail-ls --from rt@ -n 0 | mail-mv --yes -t 'Projects/Tickets' -
+
+# Show a message in Mail
+mail-open 388046
+
+# Save a draft; a .html body, or --html, makes it an HTML message
+mail-draft -s 'Vacation summary' --to someone@example.org \
+    --attach numbers.tsv summary.html
+echo 'Short note.' | mail-draft -s 'Note' --to someone@example.org
+```
+
+`mail-mv` lists the messages on stderr and asks before moving them. Without
+a terminal to ask on, it refuses unless given `--yes`. **A moved message
+gets a new ID**; its `Message-ID` stays the same, so use that to refer to a
+message across a move.
+
+`mail-draft` saves into the account's Drafts mailbox and never sends. Mail
+adds your signature. A compose window appears briefly while it works.
+
+Every write tool takes `-n`/`--dry-run`.
 
 ### Account
 

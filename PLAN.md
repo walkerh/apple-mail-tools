@@ -1,11 +1,12 @@
 # mail-tools plan
 
 Small Unix-style tools for Apple Mail.
-`CLAUDE.md` describes what exists; this file tracks what is left.
+`CLAUDE.md` describes what exists, including what was learned about
+scripting Mail; this file tracks what is left.
 
 ## Read side
 
-- [x] `mail-folders`: accounts and nested mailbox paths with counts
+- [x] `mail-folders`: nested mailbox paths with counts
 - [x] `mail-ls`: list messages by mailbox, date, sender, subject, state
 - [x] `mail-fetch`: write `.eml`, reassemble `.partial.emlx`, extract
       attachments
@@ -18,30 +19,23 @@ Small Unix-style tools for Apple Mail.
 
 ## Write side
 
-Writes go through AppleScript/JXA via `osascript`, using the database to
-find the message's mailbox first. They need Automation permission for the
-terminal to control Mail, and Mail must be running.
-
-- [ ] Time a `whose id is N` lookup in the Exchange Inbox
-- [ ] `mail-mv -t DEST ID...`: `--dry-run`, plus a preview and confirmation
+- [x] Time a `whose id is N` lookup in the Exchange Inbox (0.3 s)
+- [x] `mail-flag ID...`: set/clear flag and colour; `--read` / `--unread`
+- [x] `mail-mv -t DEST ID...`: `--dry-run`, plus a preview and confirmation
       prompt with `--yes` to skip it
-- [ ] `mail-flag ID...`: set/clear flag and colour; `--read` / `--unread`
-- [ ] `mail-draft`: create a draft from text or HTML, `--attach`; never
+- [x] `mail-open ID`: open the message in Mail via a `message://` URL
+- [x] `mail-draft`: create a draft from text or HTML, `--attach`; never
       sends
-- [ ] `mail-open ID`: open the message in Mail via a `message://` URL
 
 No send and no delete commands.
 
-### Findings so far (probe of 2026-11-16)
+## Open questions
 
-- **Row ID equals AppleScript `id` on Exchange.** In a 43-message nested
-  Exchange folder,
-  `first message of mailbox "A/B/C" of account id "<uuid>" whose id is N`
-  returned the matching `Message-ID` in 0.63 s. Slash-separated nested
-  mailbox names and `account id "<uuid>"` both work.
-- **Lookup cost probably scales with mailbox size.** A lookup that failed
-  in a 96,687-message mailbox of another account took 14.5 s, so
-  `whose id is N` looks like a linear scan. The Exchange Inbox has not been
-  timed.
-- **Untested**: an actual move or flag, and HTML drafts (Mail's scripting
-  support for HTML content is historically unreliable).
+- [ ] `mail-mv` prints nothing on success, and the moved messages have new
+      row IDs. Decide whether it should report them (it would have to wait
+      for the database and match on `Message-ID`).
+- [ ] `mail-draft` cannot reply to a message. A `--reply-to ID` that sets
+      the subject, recipients and threading headers would need a different
+      AppleScript route (`reply m`).
+- [ ] The HTML that `mail-draft` saves is wrapped by Mail in a styled
+      `<blockquote>`. Check how it renders for recipients in Outlook.

@@ -25,15 +25,18 @@ mail-tools/
 ├── pyproject.toml
 ├── src/mail_tools/
 │   ├── __init__.py   # public API re-exports
-│   ├── cli.py        # console scripts: mail-folders, mail-ls, mail-fetch
+│   ├── cli.py        # every console script
 │   ├── store.py      # MailStore: read-only queries on the Envelope Index
-│   └── emlx.py       # locate, read and reassemble .emlx message files
+│   ├── emlx.py       # locate, read and reassemble .emlx message files
+│   └── actions.py    # move, flag, open, draft: AppleScript via osascript
 └── tests/
     ├── conftest.py          # fake Mail store built in tmp_path
-    ├── test_cli.py
+    ├── test_cli.py          # read tools
+    ├── test_cli_write.py    # write tools, osascript replaced by a recorder
     ├── test_store.py
     ├── test_emlx.py
-    └── test_integration.py  # real Mail store; needs --run-integration
+    ├── test_actions.py      # the generated AppleScript
+    └── test_integration.py  # real Mail store, read-only; --run-integration
 ```
 
 ---
@@ -45,9 +48,13 @@ database plus `.emlx` files. No separate index, no MCP server. The database
 is always opened read-only (`mode=ro`); nothing here ever writes to
 `~/Library/Mail`.
 
-**Writes go through AppleScript/JXA** via `osascript` (not built yet). Every
-write tool gets `--dry-run`; `mail-mv` also gets a preview and confirmation
-prompt with `--yes` to skip it. There are no send and no delete commands.
+**Writes go through AppleScript** via `osascript`, in `actions.py` only.
+Every write tool has `--dry-run`; `mail-mv` also previews and asks, with
+`--yes` to skip the question (required when there is no terminal). There
+are no send and no delete commands, and none should be added without asking.
+
+**IDs are confined to one account.** Every tool that takes IDs drops
+messages outside `--account`, so a stray row ID cannot touch other mail.
 
 **No runtime dependencies.** Standard library only: `sqlite3`, `email`,
 `argparse`.
@@ -66,6 +73,10 @@ pipes. No LLM calls, no state store, no TUI.
 | `mail-folders` | full nested mailbox paths with counts |
 | `mail-ls` | list N messages by mailbox, date, sender, subject, state, sort |
 | `mail-fetch ID...` | write `<ID>.eml`; `--attachments` extracts them too |
+| `mail-mv -t DEST ID...` | move messages, after a preview and a question |
+| `mail-flag ID...` | flag red, `--color`, `--clear`, `--read`, `--unread` |
+| `mail-open ID...` | show messages in Mail (`message://` URL) |
+| `mail-draft [FILE]` | save a text or HTML draft, `--attach`; never sends |
 
 Conventions:
 
@@ -73,7 +84,9 @@ Conventions:
   JSON lines with more fields (`message_id`, `size`, `date_sent`, ...).
 - **Message identity**: the printed ID is the row ID in the Envelope Index.
   Tools accept a row ID or an RFC `Message-ID`. A `Message-ID` stored in
-  several mailboxes resolves to every copy.
+  several mailboxes resolves to every copy. **A moved message gets a new row
+  ID**, as does a re-saved draft, so use the `Message-ID` to follow a
+  message across a move.
 - **`-` as an ID** reads IDs from stdin, taking column 1 and skipping the
   header, so `mail-ls ... | mail-fetch -` works.
 - **Account**: every tool defaults to `$MAIL_TOOLS_ACCOUNT`, else `Exchange`.
@@ -136,6 +149,36 @@ UUID is the name.
   raw embedded message. `emlx.restore_attachments` puts them back.
 - If a part's file is absent, `mail-fetch` warns `part N is not on disk` and
   writes what exists.
+
+---
+
+## Scripting Mail (verified 2026-11-16, Exchange)
+
+The terminal needs Automation permission to control Mail.
+
+- **Lookup**: `first message of mailbox "A/B" of account id "<uuid>" whose
+  id is N` works with the row ID and the slash-separated nested path. It
+  took 0.3 s in the 4,556-message Inbox and 0.8 s in a 12,492-message
+  mailbox; the first call after Mail has been idle took 10 s.
+- **Flag**: `set flag index of m to N` (0-6, -1 clears) and
+  `set read status of m`. The database follows within a few seconds.
+- **Move**: `move m to mailbox ...` takes 0.4 s and gives the message a new
+  row ID. Moves are refused across accounts.
+- **Draft**: `make new outgoing message`, then `set content` or
+  `set html content` (which does work), recipients, attachments.
+  - The compose window must be visible: an invisible compose object is
+    never released, and neither `close` nor `delete` removes it.
+  - `close window 1 saving yes` is what saves the draft. An explicit `save`
+    returns before an attachment is stored, and closing the window after it
+    loses the whole draft.
+  - A script that fails midway leaves an unsaved window, so the script
+    closes it (`saving no`) before re-raising.
+  - Mail adds the signature and its usual Bcc-to-self; HTML lands inside a
+    styled `<blockquote>` wrapper.
+  - The body is read from a temporary file, not embedded in the script.
+
+Write tools are not exercised by the test suite against real Mail. Test
+them by hand on messages the user has set aside for it.
 
 ---
 
