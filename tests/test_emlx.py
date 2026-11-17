@@ -4,8 +4,8 @@ import email
 
 import pytest
 
-from mail_tools import MailError, find_emlx, load_eml, read_emlx, save_attachments
-from mail_tools.emlx import _safe_name, restore_attachments
+from apple_mail_tools import MailError, find_emlx, load_eml, read_emlx, save_attachments
+from apple_mail_tools.emlx import _safe_name, restore_attachments
 
 from .conftest import ATTACHMENT_BYTES, FULL_EML, FULL_ID, PARTIAL_EML, PARTIAL_ID
 

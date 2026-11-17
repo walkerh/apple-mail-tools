@@ -22,7 +22,7 @@ from .render import render_message
 from .store import FLAG_COLORS, SORTS, Mailbox, MailError, MailStore, Message
 
 NEW_ID_TIMEOUT = 15  # seconds to wait for Mail to record a moved message
-ACCOUNT_ENV = "MAIL_TOOLS_ACCOUNT"
+ACCOUNT_ENV = "APPLE_MAIL_TOOLS_ACCOUNT"
 DEFAULT_ACCOUNT = "Exchange"
 DEFAULT_MAILBOX = "Inbox"
 

@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from mail_tools import MailError, MailStore
+from apple_mail_tools import MailError, MailStore
 
 from .conftest import EWS, FULL_ID, GMAIL, PARTIAL_ID
 

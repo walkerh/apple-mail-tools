@@ -1,4 +1,4 @@
-# mail-tools
+# apple-mail-tools
 
 Small Unix-style tools for Apple Mail, modelled on `../request-tracker-tools/`:
 one console script per verb with a Python API behind each, usable from
@@ -18,12 +18,12 @@ the write side.
 ## Repo structure
 
 ```
-mail-tools/
+apple-mail-tools/
 ├── CLAUDE.md
 ├── PLAN.md
 ├── README.md
 ├── pyproject.toml
-├── src/mail_tools/
+├── src/apple_mail_tools/
 │   ├── __init__.py   # public API re-exports
 │   ├── cli.py        # every console script
 │   ├── store.py      # MailStore: read-only queries on the Envelope Index
@@ -92,8 +92,8 @@ Conventions:
   message across a move.
 - **`-` as an ID** reads IDs from stdin, taking column 1 and skipping the
   header, so `mail-ls ... | mail-fetch -` works.
-- **Account**: every tool defaults to `$MAIL_TOOLS_ACCOUNT`, else `Exchange`.
-  `--account` takes a name or UUID.
+- **Account**: every tool defaults to `$APPLE_MAIL_TOOLS_ACCOUNT`, else
+  `Exchange`. `--account` takes a name or UUID.
 - **Mailbox**: `mail-ls` defaults to `Inbox`. Paths are the full nested path
   (`Projects/Big Deal`); case is ignored when that is unambiguous.
 - **Dates** print as ISO 8601 in local time with offset. `--since` and

@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mail-tools"
+name = "apple-mail-tools"
 version = "0.2.0"
 description = "Small Unix-style tools for Apple Mail"
 readme = "README.md"
@@ -11,14 +11,14 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.scripts]
-mail-folders = "mail_tools.cli:mail_folders"
-mail-ls = "mail_tools.cli:mail_ls"
-mail-fetch = "mail_tools.cli:mail_fetch"
-mail-show = "mail_tools.cli:mail_show"
-mail-mv = "mail_tools.cli:mail_mv"
-mail-flag = "mail_tools.cli:mail_flag"
-mail-open = "mail_tools.cli:mail_open"
-mail-draft = "mail_tools.cli:mail_draft"
+mail-folders = "apple_mail_tools.cli:mail_folders"
+mail-ls = "apple_mail_tools.cli:mail_ls"
+mail-fetch = "apple_mail_tools.cli:mail_fetch"
+mail-show = "apple_mail_tools.cli:mail_show"
+mail-mv = "apple_mail_tools.cli:mail_mv"
+mail-flag = "apple_mail_tools.cli:mail_flag"
+mail-open = "apple_mail_tools.cli:mail_open"
+mail-draft = "apple_mail_tools.cli:mail_draft"
 
 [dependency-groups]
 dev = [

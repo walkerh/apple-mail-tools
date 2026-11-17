@@ -9,8 +9,8 @@ import os
 
 import pytest
 
-from mail_tools import MailError, MailStore, load_eml
-from mail_tools.cli import ACCOUNT_ENV, DEFAULT_ACCOUNT, DEFAULT_MAILBOX
+from apple_mail_tools import MailError, MailStore, load_eml
+from apple_mail_tools.cli import ACCOUNT_ENV, DEFAULT_ACCOUNT, DEFAULT_MAILBOX
 
 pytestmark = pytest.mark.integration
 

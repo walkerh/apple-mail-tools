@@ -8,7 +8,7 @@ from .render import render_message
 from .store import Account, Mailbox, MailError, MailStore, Message
 
 try:
-    __version__ = version("mail-tools")
+    __version__ = version("apple-mail-tools")
 except PackageNotFoundError:
     __version__ = "unknown"
 

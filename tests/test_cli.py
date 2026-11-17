@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from mail_tools import cli
+from apple_mail_tools import cli
 
 from .conftest import ATTACHMENT_BYTES, FULL_EML, FULL_ID, PARTIAL_ID
 

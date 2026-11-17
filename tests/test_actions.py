@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from mail_tools import (
+from apple_mail_tools import (
     MailError,
     actions,
     create_draft,

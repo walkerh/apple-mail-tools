@@ -1,4 +1,4 @@
-# mail-tools
+# apple-mail-tools
 
 Small Unix-style tools for Apple Mail. The read tools go straight to Mail's
 own on-disk store, so they are fast, need no separate index, and work while
@@ -136,13 +136,13 @@ Every write tool takes `-n`/`--dry-run`.
 ### Account
 
 These tools are for the Exchange account in Apple Mail. Every command uses
-the account named by `$MAIL_TOOLS_ACCOUNT`, or `Exchange` if that is unset;
-`--account` takes an account name or UUID.
+the account named by `$APPLE_MAIL_TOOLS_ACCOUNT`, or `Exchange` if that is
+unset; `--account` takes an account name or UUID.
 
 ## Python API
 
 ```python
-from mail_tools import MailStore, load_eml
+from apple_mail_tools import MailStore, load_eml
 
 with MailStore() as store:
     inbox = store.mailbox(store.account("Exchange"), "Inbox")

@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from mail_tools import actions, cli
+from apple_mail_tools import actions, cli
 
 from .conftest import FULL_ID, PARTIAL_ID
 

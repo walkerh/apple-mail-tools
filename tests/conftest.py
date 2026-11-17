@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from mail_tools import MailStore, actions, cli
+from apple_mail_tools import MailStore, actions, cli
 
 EWS = "11111111-AAAA-BBBB-CCCC-000000000001"
 GMAIL = "22222222-AAAA-BBBB-CCCC-000000000002"

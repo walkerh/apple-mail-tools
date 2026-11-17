@@ -1,4 +1,4 @@
-# mail-tools plan
+# apple-mail-tools plan
 
 Small Unix-style tools for Apple Mail.
 `CLAUDE.md` describes what exists, including what was learned about

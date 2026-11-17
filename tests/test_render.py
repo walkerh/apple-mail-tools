@@ -3,8 +3,13 @@
 import email
 from email import policy
 
-from mail_tools import render_message
-from mail_tools.render import body_text, html_to_text, list_attachments, trim_quoted
+from apple_mail_tools import render_message
+from apple_mail_tools.render import (
+    body_text,
+    html_to_text,
+    list_attachments,
+    trim_quoted,
+)
 
 from .conftest import FULL_EML, FULL_ID, PARTIAL_EML, PARTIAL_ID
 
