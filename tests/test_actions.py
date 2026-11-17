@@ -21,7 +21,7 @@ def test_move_runs_one_script_per_source_mailbox(store, scripts):
     dest = store.mailbox(store.account("Exchange"), "Projects")
     failures = move_messages(store.get([FULL_ID, PARTIAL_ID, 6]), dest)
 
-    assert failures == []
+    assert failures == {}
     inbox_script, big_deal_script = scripts
     assert f'set box to mailbox "Inbox" of account id "{EWS}"' in inbox_script
     assert "repeat with rowRef in {5, 6}" in inbox_script
@@ -51,7 +51,7 @@ def test_flag_statements(store, scripts):
 
 
 def test_nothing_to_do_runs_no_script(store, scripts):
-    assert flag_messages(store.get([6])) == []
+    assert flag_messages(store.get([6])) == {}
     assert scripts == []
 
 
@@ -59,9 +59,7 @@ def test_failures_are_reported_per_message(store, monkeypatch):
     monkeypatch.setattr(
         actions, "_run_osascript", lambda script: "6: Can't get message.\n"
     )
-    assert flag_messages(store.get([6, 7]), flag="red") == [
-        "message 6: Can't get message."
-    ]
+    assert flag_messages(store.get([6, 7]), flag="red") == {6: "Can't get message."}
 
 
 def test_create_draft_script(store, scripts, tmp_path):

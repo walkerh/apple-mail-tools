@@ -22,11 +22,11 @@ from .store import FLAG_COLORS, Account, Mailbox, MailError, Message
 OSASCRIPT_TIMEOUT = 300  # seconds; the first lookup in a mailbox can take 10
 
 
-def move_messages(messages: Iterable[Message], dest: Mailbox) -> list[str]:
+def move_messages(messages: Iterable[Message], dest: Mailbox) -> dict[int, str]:
     """Move messages to another mailbox of the same account.
 
-    Returns a description of each failure. A moved message gets a new row ID;
-    its RFC Message-ID is what stays the same.
+    Returns {row ID: error} for the messages that failed. A moved message
+    gets a new row ID; its RFC Message-ID is what stays the same.
     """
     messages = list(messages)
     for message in messages:
@@ -45,10 +45,11 @@ def flag_messages(
     flag: str | None = None,
     clear: bool = False,
     read: bool | None = None,
-) -> list[str]:
+) -> dict[int, str]:
     """Set or clear the flag, and/or the read status, of messages.
 
-    `flag` is a colour from FLAG_COLORS. Returns a description of each failure.
+    `flag` is a colour from FLAG_COLORS. Returns {row ID: error} for the
+    messages that failed.
     """
     statements = []
     if clear:
@@ -164,16 +165,20 @@ end tell
 """
 
 
-def _for_each_message(messages: Iterable[Message], statements: list[str]) -> list[str]:
+def _for_each_message(
+    messages: Iterable[Message], statements: list[str]
+) -> dict[int, str]:
     """Run AppleScript statements on each message `m`; return the failures."""
-    failures: list[str] = []
+    failures: dict[int, str] = {}
     if not statements:
         return failures
     ordered = sorted(messages, key=lambda message: message.mailbox.id)
     for _, group in groupby(ordered, key=lambda message: message.mailbox.id):
         batch = list(group)
         output = _run_osascript(_batch_script(batch, statements))
-        failures += [f"message {line}" for line in output.splitlines() if line]
+        for line in filter(None, output.splitlines()):
+            row_id, _, problem = line.partition(": ")
+            failures[int(row_id)] = problem
     return failures
 
 

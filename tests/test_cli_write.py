@@ -1,6 +1,7 @@
 """mail-mv, mail-flag and mail-open, with osascript replaced by a recorder."""
 
 import io
+import sqlite3
 
 import pytest
 
@@ -60,6 +61,29 @@ def test_mail_mv_skips_messages_already_there(scripts, capsys):
     err = capsys.readouterr().err
     assert "message 347852 is already in Projects/Big Deal" in err
     assert "No message with ID 999" in err
+
+
+def test_mail_mv_prints_new_ids(mail_dir, monkeypatch, capsys):
+    def fake_move(script):
+        # Mail gives a moved message a new row in the target mailbox.
+        db = sqlite3.connect(mail_dir / "V10" / "MailData" / "Envelope Index")
+        db.execute("UPDATE messages SET ROWID = 500000, mailbox = 2 WHERE ROWID = 6")
+        db.commit()
+        db.close()
+        return ""
+
+    monkeypatch.setattr(actions, "_run_osascript", fake_move)
+    assert cli.mail_mv(["--yes", "--print-ids", "-t", "Projects", "6"]) == 0
+    assert capsys.readouterr().out == "500000\n"
+
+
+def test_mail_mv_reports_ids_it_cannot_follow(scripts, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "NEW_ID_TIMEOUT", 0)
+    assert cli.mail_mv(["--yes", "-p", "-t", "Projects", "6", "7"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "message 6: new ID not found" in captured.err
+    assert "message 7: new ID not found" in captured.err
 
 
 def test_ids_from_another_account_are_refused(scripts, capsys):

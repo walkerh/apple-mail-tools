@@ -165,6 +165,10 @@ class MailStore:
             raise MailError(f"No message with ID {_csv(missing)}")
         return [found[row_id] for row_id in row_ids]
 
+    def newest_id(self) -> int:
+        """The highest row ID in use; any message added later gets a higher one."""
+        return self._db.execute("SELECT max(ROWID) FROM messages").fetchone()[0] or 0
+
     # Helpers
 
     def _scope_clause(self, scope: Account | Mailbox, recursive: bool) -> str:

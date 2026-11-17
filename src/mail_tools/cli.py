@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import sys
+import time as time_module
 from argparse import ArgumentParser, Namespace
 from collections.abc import Callable, Iterable
 from datetime import date, datetime, time, timedelta
@@ -18,8 +19,9 @@ from . import __version__
 from .actions import create_draft, flag_messages, move_messages, open_message
 from .emlx import load_eml, load_raw, save_attachments
 from .render import render_message
-from .store import FLAG_COLORS, SORTS, MailError, MailStore, Message
+from .store import FLAG_COLORS, SORTS, Mailbox, MailError, MailStore, Message
 
+NEW_ID_TIMEOUT = 15  # seconds to wait for Mail to record a moved message
 ACCOUNT_ENV = "MAIL_TOOLS_ACCOUNT"
 DEFAULT_ACCOUNT = "Exchange"
 DEFAULT_MAILBOX = "Inbox"
@@ -163,6 +165,12 @@ def mail_mv(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "-y", "--yes", action="store_true", help="move without asking first"
+    )
+    parser.add_argument(
+        "-p",
+        "--print-ids",
+        action="store_true",
+        help="print each moved message's new ID, in the order given",
     )
     add_write_arguments(parser)
     return run(parser, argv, move)
@@ -331,7 +339,19 @@ def move(store: MailStore, args: Namespace) -> int:
     if not confirmed(f"Move {summary}?", args):
         print("Nothing moved", file=sys.stderr)
         return 1
-    return report(args.prog, move_messages(messages, dest)) or status
+    newest_before = store.newest_id()
+    failures = move_messages(messages, dest)
+    status = report(args.prog, failures) or status
+    if args.print_ids:
+        moved = [message for message in messages if message.id not in failures]
+        new_ids = await_new_ids(store, moved, dest, newest_before)
+        for message in moved:
+            if message.id in new_ids:
+                print(new_ids[message.id])
+            else:
+                complain(args.prog, f"message {message.id}: new ID not found")
+                status = 1
+    return status
 
 
 def flag_command(store: MailStore, args: Namespace) -> int:
@@ -491,10 +511,44 @@ def confirmed(question: str, args: Namespace) -> bool:
     return input(f"{question} [y/N] ").strip().lower() in ("y", "yes")
 
 
-def report(prog: str, failures: list[str]) -> int:
-    for failure in failures:
-        complain(prog, failure)
+def report(prog: str, failures: dict[int, str]) -> int:
+    for row_id, problem in failures.items():
+        complain(prog, f"message {row_id}: {problem}")
     return 1 if failures else 0
+
+
+def await_new_ids(
+    store: MailStore, moved: list[Message], dest: Mailbox, newest_before: int
+) -> dict[int, int]:
+    """Map old row ID to new for moved messages, once Mail records them.
+
+    A moved message reappears in `dest` under a new, higher row ID a moment
+    after the move. It is recognised by its RFC Message-ID, so messages
+    without one cannot be followed.
+    """
+    new_ids: dict[int, int] = {}
+    pending = [message for message in moved if message.message_id]
+    deadline = time_module.monotonic() + NEW_ID_TIMEOUT
+    while pending:
+        for message in list(pending):
+            try:
+                copies = store.resolve([message.message_id or ""])
+            except MailError:
+                copies = []
+            arrived = [
+                copy.id
+                for copy in copies
+                if copy.mailbox == dest
+                and copy.id > newest_before
+                and copy.id not in new_ids.values()
+            ]
+            if arrived:
+                new_ids[message.id] = arrived[0]
+                pending.remove(message)
+        if not pending or time_module.monotonic() > deadline:
+            break
+        time_module.sleep(0.25)
+    return new_ids
 
 
 def complain(prog: str, error: Exception | str) -> None:
