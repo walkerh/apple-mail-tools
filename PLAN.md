@@ -56,8 +56,8 @@ should produce (recipients, subject, threading headers, quoting).
       recipients, subject and threading headers, and writes the reply
       text followed by a quote built from the stored original
       (`On <date>, <sender> wrote:` and `>` lines). Saves a draft; never
-      sends. Still to check: where Mail puts the signature when the body
-      is written (probe 3 suggests after it, i.e. below the quote), and
+      sends. The signature goes between the text and the quote, written
+      by us with Mail's own cleared (verified by hand). Still to check:
       reply-all, which needs a test message with Cc recipients.
 
 No send and no delete commands.

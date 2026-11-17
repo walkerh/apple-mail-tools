@@ -225,6 +225,11 @@ The terminal needs Automation permission to control Mail.
     reply has signature, `On ... wrote:`, then the original.
   - So the quote has to be built from the stored original and written
     with the reply text.
+  - Mail appends its signature after whatever body is written, which
+    puts it below a built quote. Instead: read `content of (message
+    signature of r)`, `set message signature of r to missing value`, and
+    write text, signature, quote. Headers are unaffected. A message with
+    no signature makes `message signature of r` an error.
 
 Write tools are not exercised by the test suite against real Mail. Test
 them by hand on messages the user has set aside for it; `PLAN.md` says
