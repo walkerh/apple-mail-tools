@@ -93,6 +93,24 @@ def test_mail_fetch_attachments(tmp_path, capsys):
     assert str(saved) in capsys.readouterr().out.splitlines()
 
 
+def test_mail_show_prints_messages_separated_by_a_blank_line(capsys):
+    assert cli.mail_show([str(FULL_ID), str(PARTIAL_ID), "6"]) == 1
+    captured = capsys.readouterr()
+    first, second = captured.out.split("\n\n---\n")
+    assert first.startswith('---\nversion: 1\nid: 5\nmessage_id: "<full@example.org>"')
+    assert first.endswith("~~~~text\nPlease transfer the data.\n~~~~")
+    assert second.startswith("version: 1\nid: 347852\n")
+    assert "- numbers.tsv (text/tab-separated-values, 16 B)" in second
+    assert "Message 6 has no file" in captured.err
+
+
+def test_mail_show_writes_files(tmp_path, capsys):
+    assert cli.mail_show([str(FULL_ID), "-o", str(tmp_path / "md"), "-q"]) == 0
+    path = tmp_path / "md" / f"{FULL_ID}.md"
+    assert capsys.readouterr().out == f"{path}\n"
+    assert "Please transfer the data." in path.read_text()
+
+
 def test_expand_ids_skips_header_and_blank_lines():
     stdin = io.StringIO("id\tdate\n12\t2026-11-01\n\n<a@b>\n")
     assert cli.expand_ids(["3", "-"], stdin) == ["3", "12", "<a@b>"]

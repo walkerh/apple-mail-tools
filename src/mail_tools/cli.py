@@ -1,5 +1,5 @@
-"""Console scripts: mail-folders, mail-ls, mail-fetch, mail-mv, mail-flag,
-mail-open, mail-draft."""
+"""Console scripts: mail-folders, mail-ls, mail-fetch, mail-show, mail-mv,
+mail-flag, mail-open, mail-draft."""
 
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ from typing import TextIO
 
 from . import __version__
 from .actions import create_draft, flag_messages, move_messages, open_message
-from .emlx import load_eml, save_attachments
+from .emlx import load_eml, load_raw, save_attachments
+from .render import render_message
 from .store import FLAG_COLORS, SORTS, MailError, MailStore, Message
 
 ACCOUNT_ENV = "MAIL_TOOLS_ACCOUNT"
@@ -121,6 +122,29 @@ def mail_fetch(argv: list[str] | None = None) -> int:
         help="also extract attachments into <output-dir>/<ID>/",
     )
     return run(parser, argv, fetch_messages)
+
+
+def mail_show(argv: list[str] | None = None) -> int:
+    """Print messages as Markdown: headers, body text, attachment list."""
+    parser = make_parser(
+        "Render Apple Mail messages as Markdown: headers as YAML frontmatter,"
+        " the body as text, and a list of attachments. Prints to stdout, with"
+        " a blank line between messages."
+    )
+    add_ids_argument(parser)
+    parser.add_argument(
+        "-o",
+        "--output-dir",
+        type=Path,
+        help="write <ID>.md files into this directory and print their paths",
+    )
+    parser.add_argument(
+        "-q",
+        "--trim-quotes",
+        action="store_true",
+        help="leave out quoted replies and the earlier messages below them",
+    )
+    return run(parser, argv, show_messages)
 
 
 def mail_mv(argv: list[str] | None = None) -> int:
@@ -263,6 +287,29 @@ def fetch_messages(store: MailStore, args: Namespace) -> int:
         except MailError as error:
             complain(args.prog, error)
             status = 1
+    return status
+
+
+def show_messages(store: MailStore, args: Namespace) -> int:
+    messages, status = resolve_each(store, args)
+    if args.output_dir:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+    shown = 0
+    for message in messages:
+        try:
+            raw = load_raw(store, message)
+        except MailError as error:
+            complain(args.prog, error)
+            status = 1
+            continue
+        text = render_message(message, raw, trim_quotes=args.trim_quotes)
+        if args.output_dir:
+            path = args.output_dir / f"{message.id}.md"
+            path.write_text(text, encoding="utf-8")
+            print(path)
+        else:
+            sys.stdout.write(("\n" if shown else "") + text)
+        shown += 1
     return status
 
 

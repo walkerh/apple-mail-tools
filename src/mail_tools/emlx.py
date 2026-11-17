@@ -37,6 +37,14 @@ def load_eml(store: MailStore, message: Message) -> bytes:
     return parsed.as_bytes()
 
 
+def load_raw(store: MailStore, message: Message) -> bytes:
+    """Return a message's RFC 822 bytes as stored, attachments not restored.
+
+    Enough for headers and body text, and cheaper than load_eml.
+    """
+    return read_emlx(find_emlx(store.root, message))
+
+
 def find_emlx(root: Path, message: Message) -> Path:
     """Locate a message's file under the Mail store's V<n> directory.
 
