@@ -17,6 +17,7 @@ mail-fetch = "mail_tools.cli:mail_fetch"
 mail-mv = "mail_tools.cli:mail_mv"
 mail-flag = "mail_tools.cli:mail_flag"
 mail-open = "mail_tools.cli:mail_open"
+mail-draft = "mail_tools.cli:mail_draft"
 
 [dependency-groups]
 dev = [

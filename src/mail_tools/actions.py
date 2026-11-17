@@ -1,9 +1,9 @@
-"""Change messages by scripting Mail with AppleScript.
+"""Change messages and create drafts by scripting Mail with AppleScript.
 
-Mail's own store is never written to. Each function locates messages through
+Mail's own store is never written to. Existing messages are located through
 `first message of mailbox ... whose id is N`: on Exchange the row ID in the
 Envelope Index is the AppleScript `id` of the message. One osascript call
-handles all the messages of a mailbox.
+handles all the messages of a mailbox. Nothing here sends or deletes mail.
 
 The terminal needs Automation permission to control Mail.
 """
@@ -11,11 +11,13 @@ The terminal needs Automation permission to control Mail.
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Iterable
+import tempfile
+from collections.abc import Iterable, Sequence
 from itertools import groupby
+from pathlib import Path
 from urllib.parse import quote
 
-from .store import FLAG_COLORS, Mailbox, MailError, Message
+from .store import FLAG_COLORS, Account, Mailbox, MailError, Message
 
 OSASCRIPT_TIMEOUT = 300  # seconds; the first lookup in a mailbox can take 10
 
@@ -68,7 +70,98 @@ def open_message(message: Message) -> None:
         raise MailError(f"Cannot open message {message.id}: {result.stderr.strip()}")
 
 
+def create_draft(
+    account: Account,
+    *,
+    subject: str = "",
+    body: str = "",
+    html: bool = False,
+    to: Sequence[str] = (),
+    cc: Sequence[str] = (),
+    bcc: Sequence[str] = (),
+    attachments: Sequence[Path] = (),
+) -> None:
+    """Save a new message in the account's Drafts mailbox. Never sends it.
+
+    Mail adds the account's signature, and whatever it adds to every new
+    message (such as a Bcc to self). With `html`, the body is HTML source.
+    """
+    paths = [path.resolve() for path in attachments]
+    for path in paths:
+        if not path.is_file():
+            raise MailError(f"No such attachment: {path}")
+    # The body goes through a file: it may be large, and it keeps arbitrary
+    # text out of the script itself.
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as file:
+        file.write(body)
+        file.flush()
+        script = _draft_script(
+            account, subject, Path(file.name), html, to, cc, bcc, paths
+        )
+        _run_osascript(script)
+
+
 # Helpers
+
+
+def _draft_script(
+    account: Account,
+    subject: str,
+    body_file: Path,
+    html: bool,
+    to: Sequence[str],
+    cc: Sequence[str],
+    bcc: Sequence[str],
+    attachments: Sequence[Path],
+) -> str:
+    """AppleScript that composes a message and closes its window, saving it.
+
+    The window has to exist: Mail never releases a compose object that was
+    created invisible. Closing it is also what saves the draft: an explicit
+    `save` returns before an attachment is stored, and closing after that
+    loses the draft. If some other window is frontmost, the compose window
+    is left open rather than risk closing the wrong one.
+    """
+    subject = " ".join(subject.split())
+    lines: list[str] = [f"set {'html content' if html else 'content'} to bodyText"]
+    for kind, addresses in (("to", to), ("cc", cc), ("bcc", bcc)):
+        for address in addresses:
+            lines.append(
+                f"make new {kind} recipient at end of {kind} recipients"
+                f" with properties {{address:{_quoted(address)}}}"
+            )
+    for path in attachments:
+        lines.append(
+            "make new attachment with properties"
+            f" {{file name:(POSIX file {_quoted(str(path))})}}"
+            " at after the last paragraph of content"
+        )
+    statements = "\n".join(f"            {line}" for line in lines)
+    title = _quoted(subject or "New Message")
+    properties = f"{{subject:{_quoted(subject)}, visible:true}}"
+    return f"""\
+set bodyText to read POSIX file {_quoted(str(body_file))} as «class utf8»
+tell application "Mail"
+    set acct to account id {_quoted(account.uuid)}
+    set senderAddress to item 1 of (get email addresses of acct)
+    set senderText to (get full name of acct) & " <" & senderAddress & ">"
+    set d to make new outgoing message with properties {properties}
+    try
+        tell d
+            set sender to senderText
+{statements}
+        end tell
+    on error problem number code
+        if name of window 1 is {title} then close window 1 saving no
+        error problem number code
+    end try
+    if name of window 1 is {title} then
+        close window 1 saving yes
+    else
+        save d
+    end if
+end tell
+"""
 
 
 def _for_each_message(messages: Iterable[Message], statements: list[str]) -> list[str]:

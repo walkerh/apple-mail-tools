@@ -1,10 +1,18 @@
 """The AppleScript that the write tools hand to osascript."""
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
-from mail_tools import MailError, actions, flag_messages, move_messages, open_message
+from mail_tools import (
+    MailError,
+    actions,
+    create_draft,
+    flag_messages,
+    move_messages,
+    open_message,
+)
 
 from .conftest import EWS, FULL_ID, PARTIAL_ID
 
@@ -54,6 +62,51 @@ def test_failures_are_reported_per_message(store, monkeypatch):
     assert flag_messages(store.get([6, 7]), flag="red") == [
         "message 6: Can't get message."
     ]
+
+
+def test_create_draft_script(store, scripts, tmp_path):
+    attachment = tmp_path / "numbers.tsv"
+    attachment.write_text("1\t2\n")
+    create_draft(
+        store.account("Exchange"),
+        subject='Status "today"\nline two',
+        body="<p>café</p>",
+        html=True,
+        to=["a@example.org", "b@example.org"],
+        cc=["c@example.org"],
+        attachments=[attachment],
+    )
+    (script,) = scripts
+    assert f'set acct to account id "{EWS}"' in script
+    assert 'properties {subject:"Status \\"today\\" line two", visible:true}' in script
+    assert "set html content to bodyText" in script
+    assert 'to recipients with properties {address:"b@example.org"}' in script
+    assert 'cc recipients with properties {address:"c@example.org"}' in script
+    assert f'file name:(POSIX file "{attachment.resolve()}")' in script
+    assert (
+        'is "Status \\"today\\" line two" then\n        close window 1 saving yes'
+        in (script)
+    )
+    assert "send" not in script.replace("sender", "")
+
+
+def test_create_draft_passes_the_body_through_a_file(store, monkeypatch):
+    bodies = []
+
+    def fake_run(script):
+        path = script.split('read POSIX file "')[1].split('"')[0]
+        bodies.append(Path(path).read_text(encoding="utf-8"))
+        return ""
+
+    monkeypatch.setattr(actions, "_run_osascript", fake_run)
+    create_draft(store.account("Exchange"), body='Plain "text" — ünïcode\n')
+    assert bodies == ['Plain "text" — ünïcode\n']
+
+
+def test_create_draft_checks_attachments_exist(store, scripts, tmp_path):
+    with pytest.raises(MailError, match="No such attachment"):
+        create_draft(store.account("Exchange"), attachments=[tmp_path / "missing"])
+    assert scripts == []
 
 
 def test_mailbox_names_are_quoted():

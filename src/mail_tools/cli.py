@@ -1,5 +1,5 @@
 """Console scripts: mail-folders, mail-ls, mail-fetch, mail-mv, mail-flag,
-mail-open."""
+mail-open, mail-draft."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import TextIO
 
 from . import __version__
-from .actions import flag_messages, move_messages, open_message
+from .actions import create_draft, flag_messages, move_messages, open_message
 from .emlx import load_eml, save_attachments
 from .store import FLAG_COLORS, SORTS, MailError, MailStore, Message
 
@@ -169,6 +169,51 @@ def mail_open(argv: list[str] | None = None) -> int:
     return run(parser, argv, open_messages)
 
 
+def mail_draft(argv: list[str] | None = None) -> int:
+    """Save a new message in Drafts. Never sends it."""
+    parser = make_parser(
+        "Create a draft in Apple Mail from text or HTML. The draft is saved in"
+        " the account's Drafts mailbox and is never sent."
+    )
+    add_account_argument(parser)
+    parser.add_argument(
+        "body",
+        nargs="?",
+        default="-",
+        metavar="FILE",
+        help="file holding the message body (default: stdin)",
+    )
+    parser.add_argument("-s", "--subject", default="", help="subject line")
+    for kind in ("to", "cc", "bcc"):
+        parser.add_argument(
+            f"--{kind}",
+            action="append",
+            default=[],
+            metavar="ADDRESS",
+            help=f"add a {kind.title()} recipient; repeat for more",
+        )
+    parser.add_argument(
+        "--html",
+        action="store_true",
+        help="the body is HTML (assumed for .html and .htm files)",
+    )
+    parser.add_argument(
+        "--attach",
+        action="append",
+        default=[],
+        type=Path,
+        metavar="FILE",
+        help="attach a file; repeat for more",
+    )
+    parser.add_argument(
+        "-n",
+        "--dry-run",
+        action="store_true",
+        help="show what would be drafted without creating it",
+    )
+    return run(parser, argv, draft)
+
+
 # Commands
 
 
@@ -268,6 +313,35 @@ def open_messages(store: MailStore, args: Namespace) -> int:
             complain(args.prog, error)
             status = 1
     return status
+
+
+def draft(store: MailStore, args: Namespace) -> int:
+    account = store.account(args.account)
+    html = args.html or args.body.lower().endswith((".html", ".htm"))
+    try:
+        from_stdin = args.body == "-"
+        body = sys.stdin.read() if from_stdin else Path(args.body).read_text("utf-8")
+    except OSError as error:
+        raise MailError(f"Cannot read {args.body}: {error.strerror}") from error
+    if args.dry_run:
+        kind = "HTML" if html else "text"
+        print(f"Would draft in {account.name}: {args.subject!r}", file=sys.stderr)
+        for label in ("to", "cc", "bcc", "attach"):
+            for value in getattr(args, label):
+                print(f"  {label}: {value}", file=sys.stderr)
+        print(f"  body: {len(body)} characters of {kind}", file=sys.stderr)
+        return 0
+    create_draft(
+        account,
+        subject=args.subject,
+        body=body,
+        html=html,
+        to=args.to,
+        cc=args.cc,
+        bcc=args.bcc,
+        attachments=args.attach,
+    )
+    return 0
 
 
 # Shared plumbing

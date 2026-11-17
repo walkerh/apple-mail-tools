@@ -1,5 +1,7 @@
 """mail-mv, mail-flag and mail-open, with osascript replaced by a recorder."""
 
+import io
+
 import pytest
 
 from mail_tools import actions, cli
@@ -106,6 +108,37 @@ def test_mail_flag_dry_run(scripts, capsys):
     assert cli.mail_flag(["-n", "--clear", "--read", "6"]) == 0
     assert scripts == []
     assert "Would clear flag, mark read: 6\tRe: Lunch" in capsys.readouterr().err
+
+
+def test_mail_draft_from_html_file(scripts, tmp_path):
+    body = tmp_path / "report.html"
+    body.write_text("<p>Hello</p>")
+    args = ["-s", "Report", "--to", "a@example.org", "--to", "b@example.org", str(body)]
+    assert cli.mail_draft(args) == 0
+    assert "set html content to bodyText" in scripts[0]
+    assert 'address:"b@example.org"' in scripts[0]
+
+
+def test_mail_draft_from_stdin_is_plain_text(scripts, monkeypatch):
+    monkeypatch.setattr("sys.stdin", io.StringIO("Hello\n"))
+    assert cli.mail_draft(["-s", "Note"]) == 0
+    assert "set content to bodyText" in scripts[0]
+
+
+def test_mail_draft_dry_run(scripts, capsys, monkeypatch):
+    monkeypatch.setattr("sys.stdin", io.StringIO("<b>Hi</b>"))
+    assert cli.mail_draft(["-n", "--html", "-s", "Note", "--cc", "c@example.org"]) == 0
+    assert scripts == []
+    err = capsys.readouterr().err
+    assert "Would draft in Exchange: 'Note'" in err
+    assert "cc: c@example.org" in err
+    assert "9 characters of HTML" in err
+
+
+def test_mail_draft_unreadable_body(scripts, capsys, tmp_path):
+    assert cli.mail_draft([str(tmp_path / "missing.txt")]) == 1
+    assert scripts == []
+    assert "Cannot read" in capsys.readouterr().err
 
 
 def test_mail_open_opens_each_message(monkeypatch):
