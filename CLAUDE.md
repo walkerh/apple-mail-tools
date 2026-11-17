@@ -28,6 +28,7 @@ mail-tools/
 │   ├── cli.py        # every console script
 │   ├── store.py      # MailStore: read-only queries on the Envelope Index
 │   ├── emlx.py       # locate, read and reassemble .emlx message files
+│   ├── render.py     # a message as Markdown (pure: Message + bytes -> text)
 │   └── actions.py    # move, flag, open, draft: AppleScript via osascript
 └── tests/
     ├── conftest.py          # fake Mail store built in tmp_path
@@ -35,6 +36,7 @@ mail-tools/
     ├── test_cli_write.py    # write tools, osascript replaced by a recorder
     ├── test_store.py
     ├── test_emlx.py
+    ├── test_render.py
     ├── test_actions.py      # the generated AppleScript
     └── test_integration.py  # real Mail store, read-only; --run-integration
 ```
@@ -73,6 +75,7 @@ pipes. No LLM calls, no state store, no TUI.
 | `mail-folders` | full nested mailbox paths with counts |
 | `mail-ls` | list N messages by mailbox, date, sender, subject, state, sort |
 | `mail-fetch ID...` | write `<ID>.eml`; `--attachments` extracts them too |
+| `mail-show ID...` | Markdown: frontmatter, body text, attachment list |
 | `mail-mv -t DEST ID...` | move messages, after a preview and a question |
 | `mail-flag ID...` | flag red, `--color`, `--clear`, `--read`, `--unread` |
 | `mail-open ID...` | show messages in Mail (`message://` URL) |
@@ -120,7 +123,8 @@ Disk Access.
   when `flagged` is 1. The `flag_color` column does not track it: it stayed
   1 while the index was set to each of 0-6.
 - **Subjects sort without their prefix**: the full subject is
-  `subject_prefix || subjects.subject`.
+  `subject_prefix || subjects.subject`. `subject_prefix` is NULL, not
+  empty, for about 70% of messages, so it needs `coalesce` in SQL.
 - **Label mailboxes**: a mailbox with a non-null `source` is a Gmail-style
   label whose messages live in the source mailbox. Exchange has none;
   `MailStore.messages` refuses them rather than return nothing.
@@ -152,6 +156,34 @@ UUID is the name.
 
 ---
 
+## Rendered messages (`mail-show`)
+
+The cheap way to read mail in bulk; prefer it to `mail-fetch` unless the
+raw message or the attachments are needed. The format follows rt-tools'
+`ticket.md`:
+
+- **YAML frontmatter**: `version`, `id`, `message_id`, `subject`, `from`,
+  `to`, `cc`, `date`, `mailbox`, `read`, `flag`. Every string is
+  double-quoted. `RENDER_VERSION` changes only when the structure does.
+- **Body** in a tilde fence (`~~~~text`), sized to outgrow any tildes in the
+  body, so mail content can never be mistaken for the document's structure.
+  It is the text/plain part, or the HTML part reduced to text when there is
+  no usable plain part. An empty body renders as `*No text body*`.
+- **`**Attachments**`**: one bullet per named part with type and size.
+  Inline images (mostly signature logos) are only counted.
+- Tidying: Outlook safelinks are unwrapped, SharePoint `xsdata`/`sdata`
+  tracking parameters and `[cid:...]` stubs are dropped, blank lines
+  collapse. Spacing inside a line is kept, because pasted tables need it.
+- `--trim-quotes` cuts at the first earlier message (Outlook `From:`/`Sent:`
+  block, `On ... wrote:`, `-----Original Message-----`), drops `>` lines,
+  and notes `*Quoted text trimmed: N lines*`. A message that would be left
+  empty, such as a bare forward, is kept whole. It is a heuristic and
+  opt-in.
+
+Rendering 3,300 real messages (newest, oldest and largest) raised no errors.
+
+---
+
 ## Scripting Mail (verified 2026-11-16, Exchange)
 
 The terminal needs Automation permission to control Mail.
@@ -163,7 +195,9 @@ The terminal needs Automation permission to control Mail.
 - **Flag**: `set flag index of m to N` (0-6, -1 clears) and
   `set read status of m`. The database follows within a few seconds.
 - **Move**: `move m to mailbox ...` takes 0.4 s and gives the message a new
-  row ID. Moves are refused across accounts.
+  row ID. Moves are refused across accounts. `mail-mv --print-ids` finds the
+  new row by `Message-ID` among rows newer than the move, waiting up to 15 s
+  for the database.
 - **Draft**: `make new outgoing message`, then `set content` or
   `set html content` (which does work), recipients, attachments.
   - The compose window must be visible: an invisible compose object is
@@ -178,7 +212,8 @@ The terminal needs Automation permission to control Mail.
   - The body is read from a temporary file, not embedded in the script.
 
 Write tools are not exercised by the test suite against real Mail. Test
-them by hand on messages the user has set aside for it.
+them by hand on messages the user has set aside for it; `PLAN.md` says
+which.
 
 ---
 

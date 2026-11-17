@@ -10,6 +10,7 @@ sends or deletes mail.
 | `mail-folders` | list mailboxes with message counts |
 | `mail-ls` | list messages in a mailbox |
 | `mail-fetch` | write messages as `.eml` files, optionally with attachments |
+| `mail-show` | render messages as Markdown, for reading |
 | `mail-mv` | move messages to another mailbox |
 | `mail-flag` | flag or unflag messages, mark them read or unread |
 | `mail-open` | show messages in Mail |
@@ -78,6 +79,22 @@ one JSON object per line with more fields, including the RFC `Message-ID`.
 not downloaded a message, `mail-fetch` reports it on stderr and exits with
 status 1. If only part of a message is missing, it warns and writes the rest.
 
+### Reading mail
+
+```bash
+# One message as Markdown on stdout
+mail-show 388046
+
+# A week of mail as one file per message, without quoted history
+mail-ls --since 2026-11-09 -n 0 | mail-show - -q -o vacation
+```
+
+`mail-show` prints the headers as YAML frontmatter, the body as text inside
+a `~~~~text` fence, and a list of attachments. The body is the plain-text
+part, or the HTML part reduced to text. `-q`/`--trim-quotes` leaves out
+quoted replies and the earlier messages below them, noting how many lines
+went; it is a heuristic, so leave it off when the history matters.
+
 ### Changing mail
 
 ```bash
@@ -108,7 +125,8 @@ echo 'Short note.' | mail-draft -s 'Note' --to someone@example.org
 `mail-mv` lists the messages on stderr and asks before moving them. Without
 a terminal to ask on, it refuses unless given `--yes`. **A moved message
 gets a new ID**; its `Message-ID` stays the same, so use that to refer to a
-message across a move.
+message across a move. `-p`/`--print-ids` prints the new IDs on stdout, one
+per line in the order given, ready to pipe into the next tool.
 
 `mail-draft` saves into the account's Drafts mailbox and never sends. Mail
 adds your signature. A compose window appears briefly while it works.
