@@ -20,6 +20,7 @@ mail-flag = "apple_mail_tools.cli:mail_flag"
 mail-open = "apple_mail_tools.cli:mail_open"
 mail-draft = "apple_mail_tools.cli:mail_draft"
 mail-reply = "apple_mail_tools.cli:mail_reply"
+mail-help = "apple_mail_tools.cli:mail_help"
 
 [dependency-groups]
 dev = [

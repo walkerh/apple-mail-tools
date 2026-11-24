@@ -81,6 +81,13 @@ pipes. No LLM calls, no state store, no TUI.
 | `mail-open ID...` | show messages in Mail (`message://` URL) |
 | `mail-draft [FILE]` | save a text or HTML draft, `--attach`; never sends |
 | `mail-reply ID [FILE]` | save a reply draft: text, signature, quote; `--all`, `--no-quote` |
+| `mail-help TOOL` | another command's `--help` (`flag` or `mail-flag`); never runs it |
+
+`mail-help` exists so an assistant's permission settings can allow it
+while the write tools stay on an ask list: an ask rule on `mail-flag`
+also catches `mail-flag --help`. It calls the tool's entry point with
+`--help` in-process, relying on argparse exiting before any work, and
+its tool list (`help_targets`) is tested against `[project.scripts]`.
 
 Conventions:
 

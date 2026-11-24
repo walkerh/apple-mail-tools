@@ -1,5 +1,5 @@
 """Console scripts: mail-folders, mail-ls, mail-fetch, mail-show, mail-mv,
-mail-flag, mail-open, mail-draft, mail-reply."""
+mail-flag, mail-open, mail-draft, mail-reply, mail-help."""
 
 from __future__ import annotations
 
@@ -281,6 +281,26 @@ def mail_reply(argv: list[str] | None = None) -> int:
     return run(parser, argv, reply)
 
 
+def mail_help(argv: list[str] | None = None) -> int:
+    """Print another tool's --help without running the tool."""
+    tools = help_targets()
+    names = sorted(name.removeprefix("mail-") for name in tools)
+    parser = make_parser(
+        "Print the --help text of one apple-mail-tools command. It only ever"
+        " asks for help, so it can be allowed where the write tools are not."
+    )
+    parser.add_argument(
+        "tool",
+        type=lambda text: text.removeprefix("mail-"),
+        choices=names,
+        metavar="TOOL",
+        help=f"command, with or without mail-: {', '.join(names)}",
+    )
+    args = parser.parse_args(argv)
+    name = f"mail-{args.tool}"
+    return show_help(name, tools[name], parser.prog)
+
+
 # Commands
 
 
@@ -467,7 +487,36 @@ def reply(store: MailStore, args: Namespace) -> int:
     return 0
 
 
+def show_help(name: str, entry: Callable[[list[str]], int], prog: str) -> int:
+    """Run entry with --help under its own name; argparse exits before work."""
+    saved = sys.argv[0]
+    sys.argv[0] = name  # argparse takes the usage line's name from here
+    try:
+        entry(["--help"])
+    except SystemExit as stop:
+        return stop.code if isinstance(stop.code, int) else 0
+    finally:
+        sys.argv[0] = saved
+    complain(prog, f"{name} did not stop at --help")
+    return 1
+
+
 # Shared plumbing
+
+
+def help_targets() -> dict[str, Callable[[list[str]], int]]:
+    """Every console script except mail-help; must match pyproject.toml."""
+    return {
+        "mail-folders": mail_folders,
+        "mail-ls": mail_ls,
+        "mail-fetch": mail_fetch,
+        "mail-show": mail_show,
+        "mail-mv": mail_mv,
+        "mail-flag": mail_flag,
+        "mail-open": mail_open,
+        "mail-draft": mail_draft,
+        "mail-reply": mail_reply,
+    }
 
 
 def make_parser(description: str) -> ArgumentParser:

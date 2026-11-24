@@ -16,6 +16,7 @@ sends or deletes mail.
 | `mail-open` | show messages in Mail |
 | `mail-draft` | save a draft from text or HTML, with attachments |
 | `mail-reply` | save a reply draft, quoting the original |
+| `mail-help` | print another command's `--help` without running it |
 
 ## Requirements
 

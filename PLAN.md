@@ -59,6 +59,8 @@ should produce (recipients, subject, threading headers, quoting).
       sends. The signature goes between the text and the quote, written
       by us with Mail's own cleared (verified by hand).
 - [ ] Try `mail-reply --all` on a test message with Cc recipients
+- [x] `mail-help TOOL`: print a command's `--help` without running it, so
+      it can be allowed while the write tools need approval
 
 No send and no delete commands.
 

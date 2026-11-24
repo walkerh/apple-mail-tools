@@ -2,6 +2,9 @@
 
 import io
 import json
+import sys
+import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -122,3 +125,44 @@ def test_write_rows_flattens_whitespace():
         [{"a": "x\ty\nz", "b": None, "c": True}], ("a", "b", "c"), False, out
     )
     assert out.getvalue() == "a\tb\tc\nx y z\t\t1\n"
+
+
+def test_mail_help_prints_tool_usage_under_its_name(capsys, scripts):
+    assert cli.mail_help(["flag"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("usage: mail-flag ")
+    assert "--read" in out
+    assert scripts == []
+
+
+@pytest.mark.parametrize("tool", sorted(cli.help_targets()))
+def test_mail_help_runs_nothing_for_any_tool(tool, capsys, scripts):
+    assert cli.mail_help([tool]) == 0
+    assert capsys.readouterr().out.startswith(f"usage: {tool} ")
+    assert scripts == []
+
+
+def test_mail_help_restores_argv0(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["mail-help", "mv"])
+    cli.mail_help(["mv"])
+    assert sys.argv[0] == "mail-help"
+
+
+@pytest.mark.parametrize("tool", ["help", "mail-help", "rm", "flag; ls", "mv -y 1"])
+def test_mail_help_rejects_other_names(tool, capsys):
+    with pytest.raises(SystemExit) as stop:
+        cli.mail_help([tool])
+    assert stop.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
+
+
+def test_mail_help_rejects_extra_arguments(capsys):
+    with pytest.raises(SystemExit) as stop:
+        cli.mail_help(["mv", "-t", "Archive", "1"])
+    assert stop.value.code == 2
+
+
+def test_help_targets_match_console_scripts():
+    pyproject = Path(__file__).parents[1] / "pyproject.toml"
+    scripts = tomllib.loads(pyproject.read_text())["project"]["scripts"]
+    assert set(cli.help_targets()) == set(scripts) - {"mail-help"}
