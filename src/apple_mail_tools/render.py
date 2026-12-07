@@ -27,7 +27,7 @@ RENDER_VERSION = 1
 
 #: Body text is fenced so that a line of it can never be mistaken for the
 #: document's own structure. Tildes rather than backticks because stray
-#: backticks are common in email and stray tildes are not. (As in rt-tools.)
+#: backticks are common in email and stray tildes are not.
 FENCE_CHAR = "~"
 FENCE_INFO = "text"
 MIN_FENCE = 4

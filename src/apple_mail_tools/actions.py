@@ -1,8 +1,9 @@
 """Change messages and create drafts by scripting Mail with AppleScript.
 
 Mail's own store is never written to. Existing messages are located through
-`first message of mailbox ... whose id is N`: on Exchange the row ID in the
-Envelope Index is the AppleScript `id` of the message. One osascript call
+`first message of mailbox ... whose id is N`: the row ID in the Envelope
+Index is the AppleScript `id` of the message (verified on Exchange; other
+account types are assumed to match). One osascript call
 handles all the messages of a mailbox. Nothing here sends or deletes mail.
 
 The terminal needs Automation permission to control Mail.
