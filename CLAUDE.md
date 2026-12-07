@@ -100,8 +100,9 @@ Conventions:
   message across a move.
 - **`-` as an ID** reads IDs from stdin, taking column 1 and skipping the
   header, so `mail-ls ... | mail-fetch -` works.
-- **Account**: every tool defaults to `$APPLE_MAIL_TOOLS_ACCOUNT`, else
-  `Exchange`. `--account` takes a name or UUID.
+- **Account**: `--account` (name or UUID), else `$APPLE_MAIL_TOOLS_ACCOUNT`,
+  else the only non-`local` account (`MailStore.account()` with no name);
+  several and none named is an error listing them.
 - **Mailbox**: `mail-ls` defaults to `Inbox`. Paths are the full nested path
   (`Projects/Big Deal`); case is ignored when that is unambiguous.
 - **Dates** print as ISO 8601 in local time with offset. `--since` and

@@ -12,6 +12,7 @@ from apple_mail_tools import MailStore, actions, cli
 EWS = "11111111-AAAA-BBBB-CCCC-000000000001"
 GMAIL = "22222222-AAAA-BBBB-CCCC-000000000002"
 GOOGLE_PARENT = "33333333-AAAA-BBBB-CCCC-000000000003"
+LOCAL = "44444444-AAAA-BBBB-CCCC-000000000004"
 
 FULL_ID = 5
 PARTIAL_ID = 347852
@@ -101,11 +102,11 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture
 def cli_store(monkeypatch, mail_dir, accounts_db):
-    """Point the console scripts at the fake store."""
+    """Point the console scripts at the fake store, with Exchange chosen."""
     monkeypatch.setattr(
         cli, "MailStore", functools.partial(MailStore, mail_dir, accounts_db)
     )
-    monkeypatch.delenv(cli.ACCOUNT_ENV, raising=False)
+    monkeypatch.setenv(cli.ACCOUNT_ENV, "Exchange")
 
 
 @pytest.fixture

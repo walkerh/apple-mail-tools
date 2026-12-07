@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "apple-mail-tools"
-version = "0.2.0"
+version = "0.3.0"
 description = "Small Unix-style tools for Apple Mail"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -49,7 +49,7 @@ def test_mail_folders_one_account_json(capsys):
     assert [row["mailbox"] for row in rows] == ["[Gmail]/All Mail", "INBOX"]
 
 
-def test_mail_ls_defaults_to_exchange_inbox(capsys):
+def test_mail_ls_defaults_to_inbox(capsys):
     assert cli.mail_ls([]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == "id\tdate\tread\tflag\tfrom\tsubject\tmailbox"
@@ -76,6 +76,14 @@ def test_mail_ls_account_from_environment(capsys, monkeypatch):
     assert cli.mail_ls(["-A"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert [line.split("\t")[0] for line in lines[1:]] == ["10", "9"]
+
+
+def test_mail_ls_without_account_says_how_to_choose(capsys, monkeypatch):
+    monkeypatch.delenv(cli.ACCOUNT_ENV)
+    assert cli.mail_ls([]) == 1
+    err = capsys.readouterr().err
+    assert "No account given and 2 server accounts" in err
+    assert f"choose with --account or ${cli.ACCOUNT_ENV}" in err
 
 
 def test_mail_ls_unknown_mailbox(capsys):

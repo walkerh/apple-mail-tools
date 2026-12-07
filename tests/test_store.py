@@ -1,12 +1,13 @@
 """MailStore queries against the fake Envelope Index."""
 
+import sqlite3
 from datetime import datetime
 
 import pytest
 
 from apple_mail_tools import MailError, MailStore
 
-from .conftest import EWS, FULL_ID, GMAIL, PARTIAL_ID
+from .conftest import EWS, FULL_ID, GMAIL, LOCAL, PARTIAL_ID
 
 
 def ids(messages):
@@ -30,6 +31,23 @@ def test_account_lookup(store):
     assert store.account(GMAIL.lower()).name == "Google"
     with pytest.raises(MailError, match="No account named 'Yahoo'"):
         store.account("Yahoo")
+
+
+def test_account_without_name_is_the_only_server_account(mail_dir, accounts_db):
+    index = mail_dir / "V10" / "MailData" / "Envelope Index"
+    with sqlite3.connect(index) as db:
+        db.execute("DELETE FROM mailboxes WHERE url LIKE 'imap:%'")
+        db.execute(
+            "INSERT INTO mailboxes VALUES (9, ?, 0, 0, NULL)",
+            (f"local://{LOCAL}/Notes",),
+        )
+    with MailStore(mail_dir, accounts_db) as store:
+        assert store.account().uuid == EWS
+
+
+def test_account_without_name_refuses_to_guess(store):
+    with pytest.raises(MailError, match="No account given and 2 server accounts"):
+        store.account()
 
 
 def test_mailboxes_have_decoded_nested_paths(store):

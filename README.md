@@ -147,9 +147,13 @@ Every write tool takes `-n`/`--dry-run`.
 
 ### Account
 
-These tools are for the Exchange account in Apple Mail. Every command uses
-the account named by `$APPLE_MAIL_TOOLS_ACCOUNT`, or `Exchange` if that is
-unset; `--account` takes an account name or UUID.
+Every command works in one account: the one named by `--account` (a name
+or UUID), else by `$APPLE_MAIL_TOOLS_ACCOUNT`, else the only account on a
+mail server. Mailboxes kept "On My Mac" do not count. With several
+accounts and none named, the command stops and lists them.
+
+Gmail label mailboxes are not supported: their messages live in
+`[Gmail]/All Mail`, and the tools refuse to list a label.
 
 ## Python API
 
@@ -157,7 +161,7 @@ unset; `--account` takes an account name or UUID.
 from apple_mail_tools import MailStore, load_eml
 
 with MailStore() as store:
-    inbox = store.mailbox(store.account("Exchange"), "Inbox")
+    inbox = store.mailbox(store.account(), "Inbox")  # or account("Work")
     for message in store.messages(inbox, unread=True, limit=5):
         print(message.id, message.sender, message.subject)
         eml = load_eml(store, message)  # complete RFC 822 bytes

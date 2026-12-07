@@ -64,16 +64,29 @@ class MailStore:
         found = {box.account.uuid: box.account for box in self._boxes().values()}
         return sorted(found.values(), key=lambda account: account.name.lower())
 
-    def account(self, name: str) -> Account:
-        """Find an account by its name in Mail or by its UUID."""
-        wanted = name.lower()
+    def account(self, name: str | None = None) -> Account:
+        """Find an account by its name in Mail or by its UUID.
+
+        With no name, the only account on a mail server, ignoring the
+        mailboxes kept on this Mac ("On My Mac", scheme local).
+        """
         accounts = self.accounts()
-        matches = [a for a in accounts if wanted in (a.name.lower(), a.uuid.lower())]
-        if len(matches) == 1:
-            return matches[0]
-        problem = "More than one account matches" if matches else "No account named"
+        if name is None:
+            matches = [a for a in accounts if a.scheme != "local"]
+            if len(matches) == 1:
+                return matches[0]
+            problem = f"No account given and {len(matches)} server accounts"
+        else:
+            wanted = name.lower()
+            matches = [
+                a for a in accounts if wanted in (a.name.lower(), a.uuid.lower())
+            ]
+            if len(matches) == 1:
+                return matches[0]
+            problem = "More than one account matches" if matches else "No account named"
+            problem = f"{problem} {name!r}"
         known = ", ".join(f"{a.name} ({a.uuid})" for a in accounts)
-        raise MailError(f"{problem} {name!r}; accounts: {known}")
+        raise MailError(f"{problem}; accounts: {known}")
 
     def mailboxes(self, account: Account | None = None) -> list[Mailbox]:
         boxes = [

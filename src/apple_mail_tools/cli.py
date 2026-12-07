@@ -25,11 +25,18 @@ from .actions import (
 )
 from .emlx import load_eml, load_raw, save_attachments
 from .render import quote_original, render_message
-from .store import FLAG_COLORS, SORTS, Mailbox, MailError, MailStore, Message
+from .store import (
+    FLAG_COLORS,
+    SORTS,
+    Account,
+    Mailbox,
+    MailError,
+    MailStore,
+    Message,
+)
 
 NEW_ID_TIMEOUT = 15  # seconds to wait for Mail to record a moved message
 ACCOUNT_ENV = "APPLE_MAIL_TOOLS_ACCOUNT"
-DEFAULT_ACCOUNT = "Exchange"
 DEFAULT_MAILBOX = "Inbox"
 
 FOLDER_COLUMNS = ("account", "mailbox", "total", "unread")
@@ -305,13 +312,13 @@ def mail_help(argv: list[str] | None = None) -> int:
 
 
 def list_folders(store: MailStore, args: Namespace) -> int:
-    rows = (box.as_dict() for box in store.mailboxes(store.account(args.account)))
+    rows = (box.as_dict() for box in store.mailboxes(find_account(store, args.account)))
     write_rows(rows, FOLDER_COLUMNS, args.json)
     return 0
 
 
 def list_messages(store: MailStore, args: Namespace) -> int:
-    account = store.account(args.account)
+    account = find_account(store, args.account)
     scope = account if args.all_mailboxes else store.mailbox(account, args.mailbox)
     since, until = args.since, args.until
     messages = store.messages(
@@ -377,7 +384,7 @@ def show_messages(store: MailStore, args: Namespace) -> int:
 
 
 def move(store: MailStore, args: Namespace) -> int:
-    dest = store.mailbox(store.account(args.account), args.target)
+    dest = store.mailbox(find_account(store, args.account), args.target)
     messages, status = resolve_each(store, args)
     for message in messages:
         if message.mailbox == dest:
@@ -438,7 +445,7 @@ def open_messages(store: MailStore, args: Namespace) -> int:
 
 
 def draft(store: MailStore, args: Namespace) -> int:
-    account = store.account(args.account)
+    account = find_account(store, args.account)
     html = args.html or args.body.lower().endswith((".html", ".htm"))
     body = read_body(args.body)
     if args.dry_run:
@@ -529,8 +536,11 @@ def add_account_argument(parser: ArgumentParser) -> None:
     parser.add_argument(
         "-a",
         "--account",
-        default=os.environ.get(ACCOUNT_ENV, DEFAULT_ACCOUNT),
-        help=f"account name or UUID (default: ${ACCOUNT_ENV}, else %(default)s)",
+        default=os.environ.get(ACCOUNT_ENV),
+        help=(
+            f"account name or UUID (default: ${ACCOUNT_ENV}, else the only"
+            " account on a mail server)"
+        ),
     )
 
 
@@ -591,7 +601,7 @@ def resolve_each(store: MailStore, args: Namespace) -> tuple[list[Message], int]
     Only messages in args.account count, so a stray ID cannot reach into
     another account.
     """
-    account = store.account(args.account)
+    account = find_account(store, args.account)
     messages: list[Message] = []
     status = 0
     for identifier in expand_ids(args.ids):
@@ -605,6 +615,16 @@ def resolve_each(store: MailStore, args: Namespace) -> tuple[list[Message], int]
             complain(args.prog, error)
             status = 1
     return messages, status
+
+
+def find_account(store: MailStore, name: str | None) -> Account:
+    """store.account, saying how to choose when no account was named."""
+    try:
+        return store.account(name)
+    except MailError as error:
+        if name is not None:
+            raise
+        raise MailError(f"{error}; choose with --account or ${ACCOUNT_ENV}") from None
 
 
 def read_body(source: str) -> str:

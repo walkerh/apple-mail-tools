@@ -10,7 +10,7 @@ import os
 import pytest
 
 from apple_mail_tools import MailError, MailStore, load_eml
-from apple_mail_tools.cli import ACCOUNT_ENV, DEFAULT_ACCOUNT, DEFAULT_MAILBOX
+from apple_mail_tools.cli import ACCOUNT_ENV, DEFAULT_MAILBOX
 
 pytestmark = pytest.mark.integration
 
@@ -24,7 +24,7 @@ def store():
 @pytest.fixture(scope="module")
 def recent(store):
     """The newest messages in the default account's Inbox."""
-    account = store.account(os.environ.get(ACCOUNT_ENV, DEFAULT_ACCOUNT))
+    account = store.account(os.environ.get(ACCOUNT_ENV))
     return store.messages(store.mailbox(account, DEFAULT_MAILBOX), limit=40)
 
 
