@@ -1,17 +1,19 @@
 # apple-mail-tools
 
-Small Unix-style tools for Apple Mail, modelled on `../request-tracker-tools/`:
-one console script per verb with a Python API behind each, usable from
-scripts, notebooks, and by Claude as an assistant.
+Small Unix-style tools for Apple Mail: one console script per verb with a
+Python API behind each, usable from scripts, notebooks, and by an AI
+assistant.
 
-**Scope: the Exchange account only.** Apple Mail is the centre of Walker's
-work email, with the BCM Exchange server as the source of truth. Personal
-mail (Gmail, iCloud) is deliberately kept out of Apple Mail and out of these
-tools: do not build, test or probe against other accounts, even while their
-data is still present in the store.
+**Verified on Exchange.** Every finding below about the store and about
+scripting Mail was made on an Exchange account. Other account types
+(IMAP, iCloud) are expected to work but are unverified; say so rather than
+assume. Gmail label mailboxes are refused (see below).
 
-See `PLAN.md` for what is built, what is next, and the open findings about
-the write side.
+Machine-specific instructions (which account is production, which
+messages are set aside for testing) belong in `CLAUDE.local.md`, which is
+not tracked.
+
+See `PLAN.md` for what is left to do.
 
 ---
 
@@ -168,8 +170,7 @@ UUID is the name.
 ## Rendered messages (`mail-show`)
 
 The cheap way to read mail in bulk; prefer it to `mail-fetch` unless the
-raw message or the attachments are needed. The format follows rt-tools'
-`ticket.md`:
+raw message or the attachments are needed. The format:
 
 - **YAML frontmatter**: `version`, `id`, `message_id`, `subject`, `from`,
   `to`, `cc`, `date`, `mailbox`, `read`, `flag`. Every string is
@@ -244,8 +245,8 @@ The terminal needs Automation permission to control Mail.
     (2026-11-17); `with reply to all` is not yet tried on real mail.
 
 Write tools are not exercised by the test suite against real Mail. Test
-them by hand on messages the user has set aside for it; `PLAN.md` says
-which.
+them by hand, and only on messages the user has set aside for it
+(`CLAUDE.local.md` may name them). Their row IDs change with every move.
 
 ---
 
@@ -263,4 +264,6 @@ uv run ty check
 Index with only the columns the code reads, an accounts database, one full
 `.emlx` and one `.partial.emlx` with its attachment. CLI tests monkeypatch
 `cli.MailStore` to point at it. Integration tests assert on structure only,
-since they read whatever mail is on the machine.
+since they read whatever mail is on the machine. They use the default
+account, so on a Mac with several server accounts set
+`APPLE_MAIL_TOOLS_ACCOUNT` first.
