@@ -29,18 +29,29 @@ sends or deletes mail.
 
 ## Installation
 
-From a checkout of this repo:
-
 ```bash
-uv tool install .
+uv tool install git+https://github.com/walkerh/apple-mail-tools
 ```
 
-For development:
+Or from a checkout of this repo, `uv tool install .`. For development:
 
 ```bash
 uv sync
 uv run mail-ls
 ```
+
+## Safety
+
+- **Reads never write.** The read tools open Mail's database read-only
+  and only read message files. They work with Mail closed.
+- **No send, no delete.** There are no commands for either. Drafts and
+  replies are saved to Drafts for you to review and send yourself.
+- **Writes are previewable.** Every write tool takes `-n`/`--dry-run`.
+  `mail-mv` lists what it will move and asks first; without a terminal it
+  refuses unless given `--yes`.
+- **One account at a time.** Every command works within a single account
+  and drops message IDs from any other, so a stray ID cannot touch other
+  mail.
 
 ## Usage
 
@@ -52,7 +63,7 @@ mail-folders
 mail-ls
 
 # Unread mail from one sender since a date, in a nested mailbox
-mail-ls -m 'Projects/Big Deal' --from rt@ --since 2026-11-01 --unread
+mail-ls -m 'Projects/Big Deal' --from alerts@ --since 2026-11-01 --unread
 
 # Everything in a mailbox and its sub-mailboxes, oldest first, no limit
 mail-ls -m Projects -r -n 0 --reverse
@@ -113,7 +124,7 @@ mail-mv -n -t 'Projects/Big Deal' 388046 388045
 mail-mv -t 'Projects/Big Deal' 388046 388045
 
 # File everything from one sender, without the question
-mail-ls --from rt@ -n 0 | mail-mv --yes -t 'Projects/Tickets' -
+mail-ls --from alerts@ -n 0 | mail-mv --yes -t 'Projects/Alerts' -
 
 # Show a message in Mail
 mail-open 388046
@@ -152,8 +163,47 @@ or UUID), else by `$APPLE_MAIL_TOOLS_ACCOUNT`, else the only account on a
 mail server. Mailboxes kept "On My Mac" do not count. With several
 accounts and none named, the command stops and lists them.
 
-Gmail label mailboxes are not supported: their messages live in
-`[Gmail]/All Mail`, and the tools refuse to list a label.
+## Account types and limitations
+
+- **Verified on Exchange.** Every tool, read and write, has been used on
+  an Exchange account.
+- **IMAP and iCloud** are expected to work but are not yet verified. The
+  reads are safe to try regardless. For the writes, start with
+  `--dry-run` and `mail-mv`'s preview, on messages you can afford to
+  lose track of.
+- **Gmail label mailboxes** are not supported: their messages live in
+  `[Gmail]/All Mail`, and the tools refuse to list a label.
+- **macOS only.** The tools read Mail's private store layout (currently
+  `~/Library/Mail/V10`), which Apple may change in a new macOS release.
+- A message Mail has not downloaded cannot be read; `mail-fetch` and
+  `mail-show` say so.
+
+## Composing with other tools
+
+Each command does one thing, prints TSV with the message ID in column 1,
+and accepts `-` to read IDs from stdin, so they chain with each other and
+with ordinary Unix tools:
+
+```bash
+# Read today's unread mail from every mailbox, without quoted history
+mail-ls -A --unread --since "$(date +%F)" -n 0 | mail-show - -q
+
+# Subjects only, for a quick scan
+mail-ls -A --unread -n 0 | cut -f 6
+```
+
+The same properties suit scripts and AI assistants. An assistant can
+read mail cheaply with `mail-ls` and `mail-show`, and can be allowed to
+run them freely while the write tools stay behind an approval step.
+`mail-help TOOL` exists for that split: it prints a write tool's
+`--help` without running it, so it can be allowed even where the tool
+itself is not.
+
+A typical workflow pairs this with another system's command-line tools,
+such as a ticket tracker's: list the notification mail for a ticket with
+`mail-ls --subject`, read it with `mail-show`, act on the ticket with the
+tracker's own CLI, then file the mail with `mail-mv -p`, which prints the
+moved messages' new IDs for the next step.
 
 ## Python API
 
