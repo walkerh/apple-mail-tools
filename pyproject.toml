@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,8 +7,27 @@ name = "apple-mail-tools"
 version = "0.3.0"
 description = "Small Unix-style tools for Apple Mail"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Walker Hale IV", email = "walker.hale.iv@gmail.com" }]
 requires-python = ">=3.11"
 dependencies = []
+keywords = ["apple-mail", "email", "macos", "cli", "applescript", "emlx"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Environment :: MacOS X",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Communications :: Email",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+Homepage = "https://github.com/walkerh/apple-mail-tools"
+Repository = "https://github.com/walkerh/apple-mail-tools"
+Issues = "https://github.com/walkerh/apple-mail-tools/issues"
 
 [project.scripts]
 mail-folders = "apple_mail_tools.cli:mail_folders"
