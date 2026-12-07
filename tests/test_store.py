@@ -6,6 +6,7 @@ from datetime import datetime
 import pytest
 
 from apple_mail_tools import MailError, MailStore
+from apple_mail_tools import store as store_module
 
 from .conftest import EWS, FULL_ID, GMAIL, LOCAL, PARTIAL_ID
 
@@ -83,6 +84,20 @@ def test_message_fields(store):
     assert lunch.date.tzinfo is not None
     assert (lunch.read, lunch.flag) == (False, "blue")
     assert lunch.mailbox.path == "Inbox"
+
+
+def test_messages_with_recipients(store, monkeypatch):
+    monkeypatch.setattr(store_module, "RECIPIENT_BATCH", 2)
+    inbox = store.mailbox(store.account("Exchange"), "Inbox")
+    plain = store.messages(inbox)
+    assert [(m.to, m.cc) for m in plain] == [(None, None)] * 3
+    found = store.messages(inbox, recipients=True)
+    assert ids(found) == [7, 6, FULL_ID]
+    assert [(m.to, m.cc) for m in found] == [
+        ((), ()),
+        (("team@example.org", "bob@example.org"), ("list@example.org",)),
+        (("team@example.org",), ()),
+    ]
 
 
 def test_flag_colour(store):

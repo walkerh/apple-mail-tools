@@ -95,6 +95,8 @@ Conventions:
 
 - **Output** is TSV with a header, message ID in column 1. `--json` prints
   JSON lines with more fields (`message_id`, `size`, `date_sent`, ...).
+  `mail-ls --json` adds `to` and `cc` from the `recipients` table
+  (type 0 To, 1 Cc).
 - **Message identity**: the printed ID is the row ID in the Envelope Index.
   Tools accept a row ID or an RFC `Message-ID`. A `Message-ID` stored in
   several mailboxes resolves to every copy. **A moved message gets a new row

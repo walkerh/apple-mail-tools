@@ -335,6 +335,7 @@ def list_messages(store: MailStore, args: Namespace) -> int:
         sort=args.sort,
         reverse=args.reverse,
         limit=args.limit or None,
+        recipients=args.json,
     )
     write_rows((message.as_dict() for message in messages), MESSAGE_COLUMNS, args.json)
     return 0

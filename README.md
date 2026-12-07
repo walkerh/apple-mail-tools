@@ -85,7 +85,8 @@ id	date	read	flag	from	subject	mailbox
 ```
 
 `read` is `1` or `0`; `flag` is the flag colour, or empty. `--json` prints
-one JSON object per line with more fields, including the RFC `Message-ID`.
+one JSON object per line with more fields, including the RFC `Message-ID`
+and the `to` and `cc` addresses as lists.
 
 `mail-fetch` writes `<ID>.eml` and prints each path it wrote. With
 `--attachments` it also extracts them into `<output-dir>/<ID>/`. If Mail has

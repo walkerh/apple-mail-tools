@@ -69,6 +69,14 @@ def test_mail_ls_filters(capsys):
     rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [row["id"] for row in rows] == [6]
     assert rows[0]["message_id"] == "<lunch@example.org>"
+    assert rows[0]["to"] == ["team@example.org", "bob@example.org"]
+    assert rows[0]["cc"] == ["list@example.org"]
+
+
+def test_mail_ls_json_lists_empty_recipients(capsys):
+    assert cli.mail_ls(["--subject", "digest", "--json"]) == 0
+    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert (rows[0]["to"], rows[0]["cc"]) == ([], [])
 
 
 def test_mail_ls_account_from_environment(capsys, monkeypatch):

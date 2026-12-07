@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -25,6 +25,11 @@ SORTS = {
     "subject": ("s.subject COLLATE NOCASE", "ASC"),
     "size": ("m.size", "DESC"),
 }
+
+# recipients.type values, checked against messages' To and Cc headers.
+RECIPIENT_TO = 0
+RECIPIENT_CC = 1
+RECIPIENT_BATCH = 10_000  # message IDs per recipients query
 
 MESSAGE_SELECT = """
     SELECT m.ROWID, g.message_id_header, m.date_received, m.date_sent, m.read,
@@ -122,12 +127,14 @@ class MailStore:
         sort: str = "date",
         reverse: bool = False,
         limit: int | None = 20,
+        recipients: bool = False,
     ) -> list[Message]:
         """List messages in a mailbox, or in a whole account.
 
         `since` is inclusive and `until` exclusive. `sender` and `subject` are
         case-insensitive substrings. Each sort key has a natural direction
-        (newest first for "date"); `reverse` flips it.
+        (newest first for "date"); `reverse` flips it. With `recipients`, each
+        message carries its To and Cc addresses.
         """
         where = ["m.deleted = 0", self._scope_clause(scope, recursive)]
         params: list = []
@@ -153,7 +160,8 @@ class MailStore:
         if limit is not None:
             sql += " LIMIT ?"
             params.append(limit)
-        return [self._message(row) for row in self._db.execute(sql, params)]
+        found = [self._message(row) for row in self._db.execute(sql, params)]
+        return self._with_recipients(found) if recipients else found
 
     def resolve(self, identifiers: Iterable[str]) -> list[Message]:
         """Look up messages by row ID or RFC Message-ID, in the order given.
@@ -205,6 +213,29 @@ class MailStore:
             boxes = [scope]
         stored = [box.id for box in boxes if box.source is None]
         return f"m.mailbox IN ({_csv(stored)})"
+
+    def _with_recipients(self, messages: list[Message]) -> list[Message]:
+        """Copies of `messages` carrying their To and Cc addresses, in order."""
+        found: dict[int, dict[int, list[str]]] = {}
+        for start in range(0, len(messages), RECIPIENT_BATCH):
+            batch = [m.id for m in messages[start : start + RECIPIENT_BATCH]]
+            for message, kind, address in self._db.execute(
+                "SELECT r.message, r.type, a.address FROM recipients r"
+                " JOIN addresses a ON a.ROWID = r.address"
+                f" WHERE r.message IN ({_csv(batch)}) ORDER BY r.message, r.position"
+            ):
+                # Mail sometimes indexes an address more than once per header.
+                seen = found.setdefault(message, {}).setdefault(kind, [])
+                if address not in seen:
+                    seen.append(address)
+        return [
+            replace(
+                m,
+                to=tuple(found.get(m.id, {}).get(RECIPIENT_TO, ())),
+                cc=tuple(found.get(m.id, {}).get(RECIPIENT_CC, ())),
+            )
+            for m in messages
+        ]
 
     def _row_ids_for_header(self, message_id: str) -> list[int]:
         bare = message_id.strip().strip("<>")
@@ -293,6 +324,8 @@ class Message:
     from_address: str
     subject: str
     mailbox: Mailbox  # where the message is stored
+    to: tuple[str, ...] | None = None  # None: not looked up
+    cc: tuple[str, ...] | None = None
 
     @property
     def sender(self) -> str:
@@ -301,7 +334,7 @@ class Message:
         return self.from_name or self.from_address
 
     def as_dict(self) -> dict:
-        return {
+        row = {
             "id": self.id,
             "date": _iso(self.date),
             "read": self.read,
@@ -316,6 +349,11 @@ class Message:
             "size": self.size,
             "message_id": self.message_id,
         }
+        if self.to is not None:
+            row["to"] = list(self.to)
+        if self.cc is not None:
+            row["cc"] = list(self.cc)
+        return row
 
 
 def _version_dir(mail_dir: Path) -> Path:

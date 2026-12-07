@@ -32,6 +32,17 @@ ADDRESSES = [
     (1, "rt@example.org", "Ada via RT"),
     (2, "bob@example.org", "Bob Stone"),
     (3, "noreply@example.org", ""),
+    (4, "team@example.org", ""),
+    (5, "list@example.org", ""),
+]
+
+# message, address, type (0 To, 1 Cc), position
+RECIPIENTS = [
+    (6, 4, 0, 0),
+    (6, 2, 0, 1),
+    (6, 4, 0, 2),  # Mail sometimes repeats an address
+    (6, 5, 1, 3),
+    (FULL_ID, 4, 0, 0),
 ]
 
 # ROWID, sender, subject_prefix, subject, received (in 2026), mailbox, read,
@@ -186,10 +197,17 @@ def _build_envelope_index(path: Path) -> None:
             subject INTEGER, date_sent INTEGER, date_received INTEGER,
             mailbox INTEGER, read INTEGER, flagged INTEGER, deleted INTEGER,
             size INTEGER, flags INTEGER);
+        CREATE TABLE recipients (ROWID INTEGER PRIMARY KEY,
+            message INTEGER NOT NULL, address INTEGER NOT NULL,
+            type INTEGER, position INTEGER);
         """
     )
     db.executemany("INSERT INTO mailboxes VALUES (?, ?, ?, ?, ?)", MAILBOXES)
     db.executemany("INSERT INTO addresses VALUES (?, ?, ?)", ADDRESSES)
+    db.executemany(
+        "INSERT INTO recipients (message, address, type, position) VALUES (?, ?, ?, ?)",
+        RECIPIENTS,
+    )
     for row in MESSAGES:
         row_id, sender, prefix, subject, received, mailbox = row[:6]
         read, flagged, flag_color, size, name = row[6:]
