@@ -52,6 +52,8 @@ uv run mail-ls
 - **One account at a time.** Every command works within a single account
   and drops message IDs from any other, so a stray ID cannot touch other
   mail.
+- **Some mail can be hidden.** Subjects listed in the config file keep
+  messages out of every command (see [Hidden messages](#hidden-messages)).
 
 ## Usage
 
@@ -163,6 +165,32 @@ Every command works in one account: the one named by `--account` (a name
 or UUID), else by `$APPLE_MAIL_TOOLS_ACCOUNT`, else the only account on a
 mail server. Mailboxes kept "On My Mac" do not count. With several
 accounts and none named, the command stops and lists them.
+
+### Hidden messages
+
+To keep some mail out of reach, such as messages marked for encryption,
+list subject patterns in `~/.config/apple-mail-tools/config.toml`:
+
+```toml
+hide_subjects = ["[secure]"]
+```
+
+A message whose subject (with any `Re:` or `Fwd:`) contains a pattern,
+ignoring case, is treated by every command as if it did not exist:
+`mail-ls` leaves it out, and the commands that take IDs, writes
+included, report `No message with ID 6, or it is hidden` (or `with
+Message-ID ...`). Patterns are plain substrings without leading or
+trailing spaces, not regular expressions. Case is ignored for ASCII
+letters only.
+
+Deliberately, no option or environment variable turns this off; edit the
+file. A config file that cannot be read, or holds an unknown setting, is
+an error for every command rather than hiding nothing.
+
+This is a filter on subjects, not a guarantee. It misses a reply whose
+sender removed the tag, earlier messages in the same thread, and a hidden
+message forwarded as an attachment. `mail-folders` counts still include
+hidden messages.
 
 ## Account types and limitations
 

@@ -160,3 +160,36 @@ def test_resolve_reports_missing(store):
 def test_missing_mail_dir(tmp_path):
     with pytest.raises(MailError, match="Cannot read"):
         MailStore(tmp_path / "nowhere")
+
+
+# Hidden messages (hide_subjects in config.toml)
+
+
+@pytest.fixture
+def hidden_store(hide_lunch, mail_dir, accounts_db):
+    with MailStore(mail_dir, accounts_db) as mail_store:
+        yield mail_store
+
+
+def test_hidden_messages_are_not_listed_and_limits_still_fill(hidden_store):
+    exchange = hidden_store.account("Exchange")
+    assert ids(hidden_store.messages(exchange, limit=3)) == [PARTIAL_ID, 7, FULL_ID]
+    assert hidden_store.messages(exchange, subject="lunch") == []
+
+
+def test_hidden_messages_cannot_be_resolved(hidden_store):
+    with pytest.raises(MailError, match="No message with ID 6, or it is hidden"):
+        hidden_store.resolve(["6"])
+    with pytest.raises(MailError) as caught:
+        hidden_store.resolve(["<lunch@example.org>"])
+    # The error names what was asked for, never the hidden row ID.
+    assert str(caught.value) == (
+        "No message with Message-ID <lunch@example.org>, or it is hidden"
+    )
+    assert ids(hidden_store.resolve(["5"])) == [FULL_ID]
+
+
+def test_not_found_mentions_hiding_only_when_configured(store):
+    with pytest.raises(MailError) as caught:
+        store.resolve(["999"])
+    assert "hidden" not in str(caught.value)

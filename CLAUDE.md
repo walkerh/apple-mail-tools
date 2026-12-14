@@ -29,6 +29,7 @@ apple-mail-tools/
 │   ├── __init__.py   # public API re-exports
 │   ├── cli.py        # every console script
 │   ├── store.py      # MailStore: read-only queries on the Envelope Index
+│   ├── config.py     # ~/.config/apple-mail-tools/config.toml
 │   ├── emlx.py       # locate, read and reassemble .emlx message files
 │   ├── render.py     # a message as Markdown (pure: Message + bytes -> text)
 │   └── actions.py    # move, flag, open, draft: AppleScript via osascript
@@ -37,6 +38,7 @@ apple-mail-tools/
     ├── test_cli.py          # read tools
     ├── test_cli_write.py    # write tools, osascript replaced by a recorder
     ├── test_store.py
+    ├── test_config.py
     ├── test_emlx.py
     ├── test_render.py
     ├── test_actions.py      # the generated AppleScript
@@ -60,8 +62,18 @@ are no send and no delete commands, and none should be added without asking.
 **IDs are confined to one account.** Every tool that takes IDs drops
 messages outside `--account`, so a stray row ID cannot touch other mail.
 
+**Hidden messages are not there.** Subjects matching `hide_subjects` in
+the config file (case-insensitive substrings, e.g. `[secure]`) are left
+out in SQL by `MailStore`: in `messages()`, so `LIMIT` still fills, and
+in `get()` and Message-ID lookup, so no tool, write tools included, can
+reach them. Not-found errors then add ", or it is hidden" and never
+name a hidden row ID. Keep it fail-closed: no CLI flag or environment
+variable may turn it off, and an unusable config file is an error.
+New queries that return messages must apply `_visible_clause()`.
+Tests point `config.default_path` at `tmp_path` (autouse fixture).
+
 **No runtime dependencies.** Standard library only: `sqlite3`, `email`,
-`argparse`.
+`argparse`, `tomllib`.
 
 **Plumbing, not porcelain.** Each tool does one thing and composes through
 pipes. No LLM calls, no state store, no TUI.
