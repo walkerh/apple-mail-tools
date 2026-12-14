@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "apple-mail-tools"
-version = "0.4.0"
+version = "0.4.1.dev0"
 description = "Small Unix-style tools for Apple Mail"
 readme = "README.md"
 license = "MIT"
