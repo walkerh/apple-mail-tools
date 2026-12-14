@@ -364,7 +364,7 @@ class Message:
         return self.from_name or self.from_address
 
     def as_dict(self) -> dict:
-        row = {
+        row: dict[str, object] = {
             "id": self.id,
             "date": _iso(self.date),
             "read": self.read,
