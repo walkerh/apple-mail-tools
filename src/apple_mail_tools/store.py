@@ -31,6 +31,9 @@ RECIPIENT_TO = 0
 RECIPIENT_CC = 1
 RECIPIENT_BATCH = 10_000  # message IDs per recipients query
 
+# A message's whole subject; subject_prefix is NULL, not empty, for most.
+FULL_SUBJECT = "coalesce(m.subject_prefix, '') || s.subject"
+
 MESSAGE_SELECT = """
     SELECT m.ROWID, g.message_id_header, m.date_received, m.date_sent, m.read,
            m.flagged, (m.flags >> 39) & 7, m.size, a.comment, a.address,
@@ -50,7 +53,11 @@ class MailStore:
     """Apple Mail's on-disk store, opened read-only."""
 
     def __init__(self, mail_dir: Path | None = None, accounts_db: Path | None = None):
+        # Imported here: config needs MailError from this module.
+        from .config import load_config
+
         library = Path.home() / "Library"
+        self.hide_subjects = load_config().hide_subjects
         self.root = _version_dir(mail_dir or library / "Mail")
         self._accounts_db = accounts_db or library / "Accounts" / "Accounts4.sqlite"
         self._db = _connect(self.root / "MailData" / "Envelope Index")
@@ -136,8 +143,9 @@ class MailStore:
         (newest first for "date"); `reverse` flips it. With `recipients`, each
         message carries its To and Cc addresses.
         """
-        where = ["m.deleted = 0", self._scope_clause(scope, recursive)]
-        params: list = []
+        visible, hidden_params = self._visible_clause()
+        where = ["m.deleted = 0", self._scope_clause(scope, recursive), visible]
+        params: list[str | int] = [*hidden_params]
         if since is not None:
             where.append("m.date_received >= ?")
             params.append(int(since.timestamp()))
@@ -148,9 +156,7 @@ class MailStore:
             where.append("instr(lower(a.comment || ' ' || a.address), lower(?))")
             params.append(sender)
         if subject:
-            # subject_prefix is NULL, not empty, for most messages.
-            full_subject = "coalesce(m.subject_prefix, '') || s.subject"
-            where.append(f"instr(lower({full_subject}), lower(?))")
+            where.append(f"instr(lower({FULL_SUBJECT}), lower(?))")
             params.append(subject)
         if unread:
             where.append("m.read = 0")
@@ -179,11 +185,12 @@ class MailStore:
     def get(self, row_ids: Iterable[int]) -> list[Message]:
         """Look up messages by row ID, in the order given."""
         row_ids = list(row_ids)
-        sql = f"{MESSAGE_SELECT} WHERE m.ROWID IN ({_csv(row_ids)})"
-        found = {row[0]: self._message(row) for row in self._db.execute(sql)}
+        visible, params = self._visible_clause()
+        sql = f"{MESSAGE_SELECT} WHERE m.ROWID IN ({_csv(row_ids)}) AND {visible}"
+        found = {row[0]: self._message(row) for row in self._db.execute(sql, params)}
         missing = [row_id for row_id in row_ids if row_id not in found]
         if missing:
-            raise MailError(f"No message with ID {_csv(missing)}")
+            raise MailError(f"No message with ID {_csv(missing)}{self._or_hidden()}")
         return [found[row_id] for row_id in row_ids]
 
     def newest_id(self) -> int:
@@ -191,6 +198,23 @@ class MailStore:
         return self._db.execute("SELECT max(ROWID) FROM messages").fetchone()[0] or 0
 
     # Helpers
+
+    def _visible_clause(self) -> tuple[str, list[str]]:
+        """SQL condition leaving out hidden messages, and its parameters.
+
+        Needs `m` (messages) and `s` (subjects) in the query. A hidden
+        message is treated everywhere as if it were not there.
+        """
+        if not self.hide_subjects:
+            return "1", []
+        tests = " OR ".join(
+            [f"instr(lower({FULL_SUBJECT}), lower(?))"] * len(self.hide_subjects)
+        )
+        return f"NOT ({tests})", list(self.hide_subjects)
+
+    def _or_hidden(self) -> str:
+        """Added to "not found" errors, which a hidden message also gets."""
+        return ", or it is hidden" if self.hide_subjects else ""
 
     def _scope_clause(self, scope: Account | Mailbox, recursive: bool) -> str:
         """SQL condition selecting the messages in an account or mailbox.
@@ -238,15 +262,21 @@ class MailStore:
         ]
 
     def _row_ids_for_header(self, message_id: str) -> list[int]:
+        # Hidden copies are left out here, not by get(), so that the error
+        # names the Message-ID given and never a hidden message's row ID.
         bare = message_id.strip().strip("<>")
+        visible, params = self._visible_clause()
         rows = self._db.execute(
             "SELECT m.ROWID FROM message_global_data g"
             " JOIN messages m ON m.global_message_id = g.ROWID"
-            " WHERE g.message_id_header IN (?, ?) ORDER BY m.ROWID",
-            (f"<{bare}>", bare),
+            " JOIN subjects s ON s.ROWID = m.subject"
+            f" WHERE g.message_id_header IN (?, ?) AND {visible} ORDER BY m.ROWID",
+            [f"<{bare}>", bare, *params],
         ).fetchall()
         if not rows:
-            raise MailError(f"No message with Message-ID {message_id}")
+            raise MailError(
+                f"No message with Message-ID {message_id}{self._or_hidden()}"
+            )
         return [row[0] for row in rows]
 
     def _message(self, row: tuple) -> Message:

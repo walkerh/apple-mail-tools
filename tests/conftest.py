@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from apple_mail_tools import MailStore, actions, cli
+from apple_mail_tools import MailStore, actions, cli, config
 
 EWS = "11111111-AAAA-BBBB-CCCC-000000000001"
 GMAIL = "22222222-AAAA-BBBB-CCCC-000000000002"
@@ -109,6 +109,23 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "integration" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def config_file(monkeypatch, tmp_path) -> Path:
+    """Where the tools look for config.toml: in tmp_path, absent until written.
+
+    Keeps the user's own config out of every test.
+    """
+    path = tmp_path / "config.toml"
+    monkeypatch.setattr(config, "default_path", lambda: path)
+    return path
+
+
+@pytest.fixture
+def hide_lunch(config_file):
+    """Hide message 6, "Re: Lunch", matching across its prefix and case."""
+    config_file.write_text('hide_subjects = ["RE: LUN"]\n')
 
 
 @pytest.fixture

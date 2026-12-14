@@ -182,3 +182,19 @@ def test_help_targets_match_console_scripts():
     pyproject = Path(__file__).parents[1] / "pyproject.toml"
     scripts = tomllib.loads(pyproject.read_text())["project"]["scripts"]
     assert set(cli.help_targets()) == set(scripts) - {"mail-help"}
+
+
+def test_hidden_messages_are_neither_listed_nor_shown(hide_lunch, capsys):
+    assert cli.mail_ls(["-A"]) == 0
+    assert "Lunch" not in capsys.readouterr().out
+    assert cli.mail_show(["6"]) == 1
+    assert cli.mail_fetch(["<lunch@example.org>"]) == 1
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err.count("or it is hidden") == 2
+
+
+def test_unusable_config_stops_every_tool(config_file, capsys):
+    config_file.write_text('hide_subject = ["[secure]"]\n')
+    assert cli.mail_ls([]) == 1
+    assert "unknown setting hide_subject" in capsys.readouterr().err

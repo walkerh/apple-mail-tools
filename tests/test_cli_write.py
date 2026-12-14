@@ -208,3 +208,13 @@ def test_mail_reply_refuses_other_accounts(scripts, capsys):
     assert cli.mail_reply(["9"]) == 1
     assert scripts == []
     assert "No message 9 in account Exchange" in capsys.readouterr().err
+
+
+def test_hidden_messages_are_refused_by_write_tools(hide_lunch, scripts, capsys):
+    assert cli.mail_reply(["6"]) == 1
+    assert cli.mail_flag(["6"]) == 1
+    assert cli.mail_mv(["--yes", "-t", "Projects", "<lunch@example.org>"]) == 1
+    assert scripts == []
+    err = capsys.readouterr().err
+    assert err.count("or it is hidden") == 3
+    assert "Lunch" not in err
